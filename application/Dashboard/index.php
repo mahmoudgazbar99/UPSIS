@@ -1,6 +1,7 @@
 <?php
 require_once app_path('layout.php');
 require_once app_path('support/institutional_services.php');
+require_once app_path('support/cdc_store.php');
 if (!logged_in()) {
     header('Location: accueil.php');
     exit;
@@ -439,6 +440,7 @@ function dashboard_menu(): void {
       $serviceDeskTotal = 0;
       try {
           $serviceDeskTotal = institutional_services_total();
+          $serviceDeskTotal += array_sum(cdc_store_operation_counts());
       } catch (Throwable $serviceDeskError) {
           $serviceDeskTotal = 0;
       }

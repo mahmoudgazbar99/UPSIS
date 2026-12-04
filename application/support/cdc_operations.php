@@ -26,6 +26,22 @@ function cdc_ranges_overlap(string $startA, string $endA, string $startB, string
     return $startA <= $endB && $startB <= $endA;
 }
 
+function cdc_moments_overlap(string $startA, string $endA, string $startB, string $endB): bool
+{
+    return $startA < $endB && $startB < $endA;
+}
+
+/** @param list<array<string, string>> $approved */
+function cdc_person_situation(array $approved, string $today): string
+{
+    foreach ($approved as $leave) {
+        if ((string) $leave['date_debut'] <= $today && $today <= (string) $leave['date_fin']) {
+            return 'En congé';
+        }
+    }
+    return 'En poste';
+}
+
 /** @param array<string, mixed> $leave @param list<array<string, string>> $approved */
 function cdc_leave_errors(array $leave, array $approved): array
 {
@@ -127,7 +143,7 @@ function cdc_reservation_errors(array $reservation, array $existing): array
         $startText = $start->format('Y-m-d H:i');
         $endText = $end->format('Y-m-d H:i');
         foreach ($existing as $row) {
-            if (cdc_ranges_overlap($startText, $endText, (string) $row['debut'], (string) $row['fin'])) {
+            if (cdc_moments_overlap($startText, $endText, (string) $row['debut'], (string) $row['fin'])) {
                 $errors['debut'] = 'Cet équipement est déjà réservé sur ce créneau.';
                 break;
             }
@@ -247,7 +263,7 @@ function cdc_exam_overlap(array $exam, array $existing): array
         if (strcasecmp($room, trim((string) $row['salle'])) !== 0) {
             continue;
         }
-        if (cdc_ranges_overlap($startText, $endText, (string) $row['debut'], (string) $row['fin'])) {
+        if (cdc_moments_overlap($startText, $endText, (string) $row['debut'], (string) $row['fin'])) {
             $errors['salle'] = 'Cette salle accueille déjà une épreuve sur ce créneau.';
             break;
         }

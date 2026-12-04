@@ -82,6 +82,12 @@ $report = cdc_direction_report(['personnel' => 2, 'ecritures' => 0, 'articles' =
 $expect(str_contains($report, '2 personnes') && str_contains($report, '0 écriture'), 'The direction report names every count it receives.');
 $expect(cdc_pay_element_errors(['libelle' => 'Heures', 'periode' => '2026-13', 'montant' => '0']) !== [], 'A pay element needs a real period and a positive amount.');
 $expect(cdc_exam_locked(['statut' => 'Verrouillée']) === true, 'A locked exam session cannot be changed.');
+$expect(cdc_exam_overlap(
+    ['salle' => 'Amphi 1', 'debut' => '2026-06-01 08:00', 'fin' => '2026-06-01 10:00'],
+    [['salle' => 'Amphi 1', 'debut' => '2026-06-01 10:00', 'fin' => '2026-06-01 11:00']]
+) === [], 'An exam may start at the minute the previous one ends.');
+$expect(cdc_person_situation([['date_debut' => '2026-03-01', 'date_fin' => '2026-03-05']], '2026-03-10') === 'En poste', 'A finished leave puts the person back at work.');
+$expect(cdc_person_situation([['date_debut' => '2026-03-01', 'date_fin' => '2026-03-15']], '2026-03-10') === 'En congé', 'A current leave keeps the person away.');
 
 if ($failures !== []) {
     fwrite(STDERR, implode(PHP_EOL, $failures) . PHP_EOL);

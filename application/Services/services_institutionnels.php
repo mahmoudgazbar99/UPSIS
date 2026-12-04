@@ -3,12 +3,16 @@ declare(strict_types=1);
 
 require_once app_path('layout.php');
 require_once app_path('support/institutional_services.php');
+require_once app_path('support/cdc_store.php');
 require_admin();
 
 $counts = [];
 $deskReady = true;
 try {
     $counts = institutional_services_counts();
+    foreach (cdc_store_operation_counts() as $slug => $total) {
+        $counts[$slug] = (int) ($counts[$slug] ?? 0) + (int) $total;
+    }
 } catch (Throwable $exception) {
     $deskReady = false;
 }

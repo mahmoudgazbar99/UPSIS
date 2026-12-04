@@ -88,6 +88,9 @@ function cdc_operation_options(array $rows, string $idKey, string $label): void
     echo '<label>' . e($label) . '<select class="form-select" name="' . e($idKey) . '">';
     foreach ($rows as $row) {
         $id = (int) ($row[$idKey] ?? 0);
+        if ($id <= 0) {
+            continue;
+        }
         if (isset($row['prenom'])) {
             $text = trim((string) $row['prenom'] . ' ' . (string) $row['nom'] . ' · ' . (string) ($row['fonction'] ?? ''));
         } elseif (isset($row['code'])) {
