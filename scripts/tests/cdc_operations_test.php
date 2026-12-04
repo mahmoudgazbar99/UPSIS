@@ -64,6 +64,25 @@ $expect(cdc_exam_overlap(
     [['salle' => 'Amphi 1', 'debut' => '2026-06-01 09:30', 'fin' => '2026-06-01 11:00']]
 ) !== [], 'Two exams cannot share a room at the same time.');
 
+$contract = cdc_contract_errors(
+    ['date_debut' => '2026-01-01', 'date_fin' => '2026-06-30', 'nature' => 'Permanent'],
+    [['date_debut' => '2026-06-01', 'date_fin' => '2026-12-31']]
+);
+$expect($contract !== [], 'A contract cannot overlap another contract for the same person.');
+
+$inventory = cdc_inventory_gap(10, 8, '');
+$expect($inventory['gap'] === -2 && $inventory['errors'] !== [], 'A stock gap needs a written reason before it can be accepted.');
+$expect(cdc_inventory_gap(10, 10, '')['errors'] === [], 'A matching count does not need a reason.');
+
+$expect(cdc_library_hold_errors('Disponible', 'Amira') !== [], 'An available document is lent, not reserved.');
+$expect(cdc_library_hold_errors('Emprunté', 'Amira') === [], 'A borrowed document can be reserved.');
+$expect(cdc_licence_errors(['titre' => 'Revue', 'debut' => '2026-01-01', 'fin' => '2025-12-31']) !== [], 'A licence cannot end before it starts.');
+$expect(cdc_accreditation_errors(['reference' => '', 'situation' => 'Autre']) !== [], 'An accreditation piece needs a reference and a known situation.');
+$report = cdc_direction_report(['personnel' => 2, 'ecritures' => 0, 'articles' => 4]);
+$expect(str_contains($report, '2 personnes') && str_contains($report, '0 écriture'), 'The direction report names every count it receives.');
+$expect(cdc_pay_element_errors(['libelle' => 'Heures', 'periode' => '2026-13', 'montant' => '0']) !== [], 'A pay element needs a real period and a positive amount.');
+$expect(cdc_exam_locked(['statut' => 'Verrouillée']) === true, 'A locked exam session cannot be changed.');
+
 if ($failures !== []) {
     fwrite(STDERR, implode(PHP_EOL, $failures) . PHP_EOL);
     exit(1);

@@ -118,6 +118,18 @@ function cdc_operation_form(string $slug, array $rows): void
         echo '<label>Fin <input class="form-control" type="date" name="date_fin" required></label>';
         echo '<label>Motif <input class="form-control" name="motif" required maxlength="255"></label>';
         cdc_operation_close();
+        cdc_operation_open($slug, 'contrat', 'Contrat');
+        cdc_operation_options($rows, 'id_membre', 'Personne');
+        echo '<label>Nature <select class="form-select" name="nature"><option>Permanent</option><option>Vacataire</option><option>Personnel administratif</option><option>Personnel technique</option></select></label>';
+        echo '<label>Début <input class="form-control" type="date" name="date_debut" required></label>';
+        echo '<label>Fin <input class="form-control" type="date" name="date_fin" required></label>';
+        cdc_operation_close();
+        cdc_operation_open($slug, 'remuneration', 'Élément de rémunération');
+        cdc_operation_options($rows, 'id_membre', 'Personne');
+        echo '<label>Libellé <input class="form-control" name="libelle" required maxlength="160"></label>';
+        echo '<label>Période <input class="form-control" name="periode" placeholder="2026-09" required maxlength="7"></label>';
+        echo '<label>Montant <input class="form-control" name="montant" inputmode="decimal" required></label>';
+        cdc_operation_close();
     } elseif ($slug === 'comptabilite') {
         cdc_operation_open($slug, 'ecriture', 'Écriture validée');
         echo '<label>Journal <select class="form-select" name="journal"><option>Journal des achats</option><option>Journal des recettes</option><option>Journal de banque</option><option>Journal de caisse</option></select></label>';
@@ -139,6 +151,11 @@ function cdc_operation_form(string $slug, array $rows): void
         echo '<label>Nature <select class="form-select" name="nature"><option>Entrée</option><option>Sortie</option><option>Retour</option></select></label>';
         echo '<label>Quantité <input class="form-control" type="number" min="1" name="quantite" required></label>';
         echo '<label>Bénéficiaire <input class="form-control" name="beneficiaire" maxlength="160"></label>';
+        cdc_operation_close();
+        cdc_operation_open($slug, 'inventaire', 'Inventaire');
+        cdc_operation_options($rows, 'id_article', 'Article');
+        echo '<label>Quantité comptée <input class="form-control" type="number" min="0" name="quantite_comptee" required></label>';
+        echo '<label>Motif de l’écart <input class="form-control" name="motif" maxlength="500"></label>';
         cdc_operation_close();
     } elseif ($slug === 'laboratoires-et-equipements') {
         cdc_operation_open($slug, 'equipement', 'Nouvel équipement');
@@ -172,6 +189,15 @@ function cdc_operation_form(string $slug, array $rows): void
         cdc_operation_open($slug, 'retour', 'Retour');
         cdc_operation_options($rows, 'id_document', 'Document');
         cdc_operation_close();
+        cdc_operation_open($slug, 'reservation', 'Réservation');
+        cdc_operation_options($rows, 'id_document', 'Document');
+        echo '<label>Lecteur <input class="form-control" name="lecteur" required maxlength="160"></label>';
+        cdc_operation_close();
+        cdc_operation_open($slug, 'licence', 'Ressource numérique');
+        echo '<label>Titre <input class="form-control" name="titre" required maxlength="180"></label>';
+        echo '<label>Début de licence <input class="form-control" type="date" name="debut" required></label>';
+        echo '<label>Fin de licence <input class="form-control" type="date" name="fin" required></label>';
+        cdc_operation_close();
     } elseif ($slug === 'informatique-et-systemes-dinformation') {
         cdc_operation_open($slug, 'incident', 'Demande ou incident');
         echo '<label>Sujet <input class="form-control" name="sujet" required maxlength="180"></label>';
@@ -188,7 +214,17 @@ function cdc_operation_form(string $slug, array $rows): void
         echo '<label>Échéance <input class="form-control" type="date" name="echeance" required></label>';
         echo '<label>Situation <select class="form-select" name="situation"><option>Ouvert</option><option>En suivi</option><option>Clôturé</option></select></label>';
         cdc_operation_close();
+        cdc_operation_open($slug, 'dossier', 'Pièce d’accréditation');
+        echo '<label>Référence <input class="form-control" name="reference_critere" required maxlength="40"></label>';
+        echo '<label>Intitulé <input class="form-control" name="intitule" required maxlength="180"></label>';
+        echo '<label>Situation <select class="form-select" name="situation"><option>Disponible</option><option>À actualiser</option><option>Manquante</option></select></label>';
+        cdc_operation_close();
     } elseif ($slug === 'direction-gouvernance-et-pilotage') {
+        try {
+            echo '<p class="service-desk-notice">' . e(cdc_store_direction_summary()) . '</p>';
+        } catch (Throwable $exception) {
+            echo '<p class="service-desk-notice">Le résumé de la direction n’est pas disponible.</p>';
+        }
         cdc_operation_open($slug, 'decision', 'Décision, rapport ou projet');
         echo '<label>Sujet <input class="form-control" name="sujet" required maxlength="180"></label>';
         echo '<label>Portée <input class="form-control" name="portee" maxlength="160"></label>';

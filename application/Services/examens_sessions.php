@@ -9,12 +9,14 @@ $errors = [];
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     verify_csrf();
     try {
-        $errors = cdc_store_exam($_POST);
+        $errors = (string) ($_POST['action'] ?? '') === 'verrouiller'
+            ? cdc_store_exam_lock((int) ($_POST['id_session'] ?? 0))
+            : cdc_store_exam($_POST);
     } catch (Throwable $exception) {
         $errors = ['salle' => 'La session n’a pas pu être enregistrée.'];
     }
     if ($errors === [] && !headers_sent()) {
-        flash('success', 'La session d’examen est placée.');
+        flash('success', (string) ($_POST['action'] ?? '') === 'verrouiller' ? 'La session est verrouillée.' : 'La session d’examen est placée.');
         header('Location: examens_sessions.php?embed=1');
         exit;
     }
@@ -56,7 +58,16 @@ page_head('Sessions d’examen', 'home', 'assets/institutional-services.css?v=2'
       <?php else: ?>
         <div class="table-responsive app-card"><table class="table mb-0"><tbody>
           <?php foreach ($sessions as $session): ?>
-            <tr><td><?= e((string) $session['matiere']) ?> · <?= e((string) $session['salle']) ?> · <?= e((string) $session['debut']) ?> → <?= e((string) $session['fin']) ?></td></tr>
+            <tr><td><?= e((string) $session['matiere']) ?> · <?= e((string) $session['salle']) ?> · <?= e((string) $session['debut']) ?> → <?= e((string) $session['fin']) ?> · <?= e((string) ($session['statut'] ?? 'Ouverte')) ?>
+              <?php if ((string) ($session['statut'] ?? 'Ouverte') !== 'Verrouillée'): ?>
+                <form method="post" action="examens_sessions.php?embed=1" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                  <input type="hidden" name="action" value="verrouiller">
+                  <input type="hidden" name="id_session" value="<?= (int) $session['id_session'] ?>">
+                  <button class="btn btn-outline-light btn-sm" type="submit">Verrouiller</button>
+                </form>
+              <?php endif; ?>
+            </td></tr>
           <?php endforeach; ?>
         </tbody></table></div>
       <?php endif; ?>

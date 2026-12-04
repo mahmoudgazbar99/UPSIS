@@ -254,3 +254,131 @@ function cdc_exam_overlap(array $exam, array $existing): array
     }
     return $errors;
 }
+
+/** @param array<string, mixed> $contract @param list<array<string, string>> $existing */
+function cdc_contract_errors(array $contract, array $existing): array
+{
+    $errors = [];
+    $start = trim((string) ($contract['date_debut'] ?? ''));
+    $end = trim((string) ($contract['date_fin'] ?? ''));
+    if (!cdc_date_ok($start)) {
+        $errors['date_debut'] = 'Indiquez le début du contrat.';
+    }
+    if (!cdc_date_ok($end) || (cdc_date_ok($start) && $end < $start)) {
+        $errors['date_fin'] = 'La fin du contrat doit être après le début.';
+    }
+    if (!in_array((string) ($contract['nature'] ?? ''), ['Permanent', 'Vacataire', 'Personnel administratif', 'Personnel technique'], true)) {
+        $errors['nature'] = 'Choisissez la nature du contrat.';
+    }
+    if (!isset($errors['date_debut'], $errors['date_fin'])) {
+        foreach ($existing as $row) {
+            if (cdc_ranges_overlap($start, $end, (string) $row['date_debut'], (string) $row['date_fin'])) {
+                $errors['date_debut'] = 'Ce contrat chevauche un autre contrat de la même personne.';
+                break;
+            }
+        }
+    }
+    return $errors;
+}
+
+/** @return array{gap: int, errors: array<string, string>} */
+function cdc_inventory_gap(int $system, int $counted, string $reason): array
+{
+    $gap = $counted - $system;
+    $errors = [];
+    if ($counted < 0) {
+        $errors['compte'] = 'Le comptage ne peut pas être négatif.';
+    }
+    if ($gap !== 0 && mb_strlen(trim($reason)) < 8) {
+        $errors['motif'] = 'Un écart de stock doit être expliqué avant d’être accepté.';
+    }
+    return ['gap' => $gap, 'errors' => $errors];
+}
+
+function cdc_library_hold_errors(string $situation, string $reader): array
+{
+    $errors = [];
+    if ($situation === 'Disponible') {
+        $errors['document'] = 'Le document est disponible : enregistrez un prêt plutôt qu’une réservation.';
+    } elseif ($situation !== 'Emprunté') {
+        $errors['document'] = 'Seuls les documents déjà empruntés peuvent être réservés.';
+    }
+    if (mb_strlen(trim($reader)) < 2) {
+        $errors['lecteur'] = 'Indiquez qui réserve le document.';
+    }
+    return $errors;
+}
+
+/** @param array<string, mixed> $licence */
+function cdc_licence_errors(array $licence): array
+{
+    $errors = [];
+    $start = trim((string) ($licence['debut'] ?? ''));
+    $end = trim((string) ($licence['fin'] ?? ''));
+    if (mb_strlen(trim((string) ($licence['titre'] ?? ''))) < 2) {
+        $errors['titre'] = 'Indiquez le titre de la ressource.';
+    }
+    if (!cdc_date_ok($start)) {
+        $errors['debut'] = 'Indiquez le début de la licence.';
+    }
+    if (!cdc_date_ok($end) || (cdc_date_ok($start) && $end < $start)) {
+        $errors['fin'] = 'La licence ne peut pas se terminer avant son début.';
+    }
+    return $errors;
+}
+
+/** @param array<string, mixed> $piece */
+function cdc_accreditation_errors(array $piece): array
+{
+    $errors = [];
+    if (mb_strlen(trim((string) ($piece['reference'] ?? ''))) < 2) {
+        $errors['reference'] = 'Indiquez la référence du critère.';
+    }
+    if (!in_array((string) ($piece['situation'] ?? ''), ['Disponible', 'À actualiser', 'Manquante'], true)) {
+        $errors['situation'] = 'Choisissez une situation connue.';
+    }
+    return $errors;
+}
+
+/** @param array<string, int> $counts */
+function cdc_direction_report(array $counts): string
+{
+    $words = [
+        'personnel' => ['personne', 'personnes'],
+        'ecritures' => ['écriture', 'écritures'],
+        'articles' => ['article', 'articles'],
+        'documents' => ['document', 'documents'],
+        'decisions' => ['décision', 'décisions'],
+        'examens' => ['épreuve', 'épreuves'],
+    ];
+    $lines = [];
+    foreach ($counts as $key => $count) {
+        $number = (int) $count;
+        $pair = $words[$key] ?? [(string) $key, (string) $key];
+        $lines[] = $number . ' ' . ($number > 1 ? $pair[1] : $pair[0]);
+    }
+    return implode('. ', $lines) . '.';
+}
+
+/** @param array<string, mixed> $element */
+function cdc_pay_element_errors(array $element): array
+{
+    $errors = [];
+    $amount = str_replace(',', '.', trim((string) ($element['montant'] ?? '')));
+    if (mb_strlen(trim((string) ($element['libelle'] ?? ''))) < 2) {
+        $errors['libelle'] = 'Indiquez l’élément.';
+    }
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', trim((string) ($element['periode'] ?? '')))) {
+        $errors['periode'] = 'Indiquez la période au format année-mois.';
+    }
+    if (!is_numeric($amount) || (float) $amount <= 0) {
+        $errors['montant'] = 'Le montant doit être supérieur à zéro.';
+    }
+    return $errors;
+}
+
+/** @param array<string, mixed> $session */
+function cdc_exam_locked(array $session): bool
+{
+    return (string) ($session['statut'] ?? '') === 'Verrouillée';
+}

@@ -152,12 +152,68 @@ function cdc_store_ensure(): void
           salle VARCHAR(80) NOT NULL,
           debut TIMESTAMP NOT NULL,
           fin TIMESTAMP NOT NULL,
+          statut VARCHAR(20) NOT NULL DEFAULT 'Ouverte',
           created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY (id_session)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS personnel_contrat (
+          id_contrat INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          id_membre INT UNSIGNED NOT NULL,
+          nature VARCHAR(40) NOT NULL,
+          date_debut DATE NOT NULL,
+          date_fin DATE NOT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id_contrat)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS personnel_remuneration (
+          id_element INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          id_membre INT UNSIGNED NOT NULL,
+          libelle VARCHAR(160) NOT NULL,
+          periode CHAR(7) NOT NULL,
+          montant DECIMAL(12,3) NOT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id_element)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS magasin_inventaire (
+          id_inventaire INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          id_article INT UNSIGNED NOT NULL,
+          quantite_systeme INT NOT NULL,
+          quantite_comptee INT NOT NULL,
+          ecart INT NOT NULL,
+          motif VARCHAR(500) NOT NULL DEFAULT '',
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id_inventaire)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS bibliotheque_reservation (
+          id_reservation INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          id_document INT UNSIGNED NOT NULL,
+          lecteur VARCHAR(160) NOT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id_reservation)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS bibliotheque_licence (
+          id_licence INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          titre VARCHAR(180) NOT NULL,
+          debut DATE NOT NULL,
+          fin DATE NOT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id_licence)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS qualite_dossier (
+          id_piece INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          reference_critere VARCHAR(40) NOT NULL,
+          intitule VARCHAR(180) NOT NULL,
+          situation VARCHAR(20) NOT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id_piece)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ];
     foreach ($tables as $sql) {
         $pdo->exec($sql);
+    }
+    $statusColumn = $pdo->query("SHOW COLUMNS FROM examen_session LIKE 'statut'")->fetch();
+    if (!$statusColumn) {
+        $pdo->exec("ALTER TABLE examen_session ADD COLUMN statut VARCHAR(20) NOT NULL DEFAULT 'Ouverte'");
     }
     $ready = true;
 }
@@ -173,14 +229,29 @@ function cdc_store_handle(string $slug, array $input): array
     cdc_store_ensure();
     $action = (string) ($input['action'] ?? '');
     return match ($slug) {
-        'ressources-humaines' => $action === 'conge' ? cdc_store_leave($input) : cdc_store_member($input),
+        'ressources-humaines' => match ($action) {
+            'conge' => cdc_store_leave($input),
+            'contrat' => cdc_store_contract($input),
+            'remuneration' => cdc_store_pay($input),
+            default => cdc_store_member($input),
+        },
         'comptabilite' => cdc_store_entry($input),
-        'gestion-du-magasin' => $action === 'mouvement' ? cdc_store_movement($input) : cdc_store_article($input),
+        'gestion-du-magasin' => match ($action) {
+            'mouvement' => cdc_store_movement($input),
+            'inventaire' => cdc_store_inventory($input),
+            default => cdc_store_article($input),
+        },
         'laboratoires-et-equipements' => $action === 'reservation' ? cdc_store_reservation($input) : cdc_store_equipment($input),
         'service-technique-et-maintenance' => cdc_store_intervention($input),
-        'bibliotheque-et-ressources-numeriques' => $action === 'retour' ? cdc_store_return($input) : ($action === 'pret' ? cdc_store_loan($input) : cdc_store_document($input)),
+        'bibliotheque-et-ressources-numeriques' => match ($action) {
+            'retour' => cdc_store_return($input),
+            'pret' => cdc_store_loan($input),
+            'reservation' => cdc_store_hold($input),
+            'licence' => cdc_store_licence($input),
+            default => cdc_store_document($input),
+        },
         'informatique-et-systemes-dinformation' => cdc_store_incident($input),
-        'qualite-evaluation-et-amelioration-continue' => cdc_store_quality($input),
+        'qualite-evaluation-et-amelioration-continue' => $action === 'dossier' ? cdc_store_accreditation($input) : cdc_store_quality($input),
         'direction-gouvernance-et-pilotage' => cdc_store_decision($input),
         'diplomes-et-anciens-etudiants' => cdc_store_graduate($input),
         default => ['service' => 'Ce bureau n’a pas encore d’opération propre.'],
@@ -546,6 +617,147 @@ function cdc_store_graduate(array $input): array
 }
 
 /** @param array<string, mixed> $input */
+function cdc_store_contract(array $input): array
+{
+    $id = (int) ($input['id_membre'] ?? 0);
+    $member = db()->prepare('SELECT id_membre FROM personnel_membre WHERE id_membre = ?');
+    $member->execute([$id]);
+    if (!$member->fetch()) {
+        return ['id_membre' => 'Choisissez une personne déjà enregistrée.'];
+    }
+    $existing = db()->prepare('SELECT date_debut, date_fin FROM personnel_contrat WHERE id_membre = ?');
+    $existing->execute([$id]);
+    $rows = [];
+    foreach ($existing->fetchAll() ?: [] as $row) {
+        $rows[] = ['date_debut' => substr((string) $row['date_debut'], 0, 10), 'date_fin' => substr((string) $row['date_fin'], 0, 10)];
+    }
+    $contract = [
+        'date_debut' => (string) ($input['date_debut'] ?? ''),
+        'date_fin' => (string) ($input['date_fin'] ?? ''),
+        'nature' => (string) ($input['nature'] ?? ''),
+    ];
+    $errors = cdc_contract_errors($contract, $rows);
+    if ($errors !== []) {
+        return $errors;
+    }
+    db()->prepare('INSERT INTO personnel_contrat (id_membre, nature, date_debut, date_fin) VALUES (?, ?, ?, ?)')
+        ->execute([$id, $contract['nature'], $contract['date_debut'], $contract['date_fin']]);
+    return [];
+}
+
+/** @param array<string, mixed> $input */
+function cdc_store_pay(array $input): array
+{
+    $id = (int) ($input['id_membre'] ?? 0);
+    $member = db()->prepare('SELECT id_membre FROM personnel_membre WHERE id_membre = ?');
+    $member->execute([$id]);
+    if (!$member->fetch()) {
+        return ['id_membre' => 'Choisissez une personne déjà enregistrée.'];
+    }
+    $errors = cdc_pay_element_errors($input);
+    if ($errors !== []) {
+        return $errors;
+    }
+    $amount = str_replace(',', '.', trim((string) $input['montant']));
+    db()->prepare('INSERT INTO personnel_remuneration (id_membre, libelle, periode, montant) VALUES (?, ?, ?, ?)')
+        ->execute([$id, trim((string) $input['libelle']), trim((string) $input['periode']), $amount]);
+    return [];
+}
+
+/** @param array<string, mixed> $input */
+function cdc_store_inventory(array $input): array
+{
+    $id = (int) ($input['id_article'] ?? 0);
+    $article = db()->prepare('SELECT quantite FROM magasin_article WHERE id_article = ?');
+    $article->execute([$id]);
+    $row = $article->fetch();
+    if (!$row) {
+        return ['id_article' => 'Choisissez un article.'];
+    }
+    $result = cdc_inventory_gap((int) $row['quantite'], (int) ($input['quantite_comptee'] ?? -1), (string) ($input['motif'] ?? ''));
+    if ($result['errors'] !== []) {
+        return $result['errors'];
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('INSERT INTO magasin_inventaire (id_article, quantite_systeme, quantite_comptee, ecart, motif) VALUES (?, ?, ?, ?, ?)')
+            ->execute([$id, (int) $row['quantite'], (int) $input['quantite_comptee'], $result['gap'], trim((string) ($input['motif'] ?? ''))]);
+        $pdo->prepare('UPDATE magasin_article SET quantite = ? WHERE id_article = ?')->execute([(int) $input['quantite_comptee'], $id]);
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        return ['compte' => 'L’inventaire n’a pas pu être enregistré.'];
+    }
+    return [];
+}
+
+/** @param array<string, mixed> $input */
+function cdc_store_hold(array $input): array
+{
+    $id = (int) ($input['id_document'] ?? 0);
+    $document = db()->prepare('SELECT situation FROM bibliotheque_document WHERE id_document = ?');
+    $document->execute([$id]);
+    $row = $document->fetch();
+    if (!$row) {
+        return ['document' => 'Choisissez un document.'];
+    }
+    $errors = cdc_library_hold_errors((string) $row['situation'], (string) ($input['lecteur'] ?? ''));
+    if ($errors !== []) {
+        return $errors;
+    }
+    db()->prepare('INSERT INTO bibliotheque_reservation (id_document, lecteur) VALUES (?, ?)')
+        ->execute([$id, trim((string) $input['lecteur'])]);
+    return [];
+}
+
+/** @param array<string, mixed> $input */
+function cdc_store_licence(array $input): array
+{
+    $errors = cdc_licence_errors($input);
+    if ($errors !== []) {
+        return $errors;
+    }
+    db()->prepare('INSERT INTO bibliotheque_licence (titre, debut, fin) VALUES (?, ?, ?)')
+        ->execute([trim((string) $input['titre']), (string) $input['debut'], (string) $input['fin']]);
+    return [];
+}
+
+/** @param array<string, mixed> $input */
+function cdc_store_accreditation(array $input): array
+{
+    $piece = [
+        'reference' => (string) ($input['reference_critere'] ?? ''),
+        'situation' => (string) ($input['situation'] ?? ''),
+    ];
+    $errors = cdc_accreditation_errors($piece);
+    if (mb_strlen(trim((string) ($input['intitule'] ?? ''))) < 2) {
+        $errors['intitule'] = 'Indiquez l’intitulé du critère.';
+    }
+    if ($errors !== []) {
+        return $errors;
+    }
+    db()->prepare('INSERT INTO qualite_dossier (reference_critere, intitule, situation) VALUES (?, ?, ?)')
+        ->execute([trim($piece['reference']), trim((string) $input['intitule']), $piece['situation']]);
+    return [];
+}
+
+function cdc_store_direction_summary(): string
+{
+    cdc_store_ensure();
+    return cdc_direction_report([
+        'personnel' => (int) db()->query('SELECT COUNT(*) FROM personnel_membre')->fetchColumn(),
+        'ecritures' => (int) db()->query('SELECT COUNT(*) FROM comptabilite_ecriture')->fetchColumn(),
+        'articles' => (int) db()->query('SELECT COUNT(*) FROM magasin_article')->fetchColumn(),
+        'documents' => (int) db()->query('SELECT COUNT(*) FROM bibliotheque_document')->fetchColumn(),
+        'decisions' => (int) db()->query('SELECT COUNT(*) FROM direction_decision')->fetchColumn(),
+        'examens' => (int) db()->query('SELECT COUNT(*) FROM examen_session')->fetchColumn(),
+    ]);
+}
+
+/** @param array<string, mixed> $input */
 function cdc_store_exam(array $input): array
 {
     cdc_store_ensure();
@@ -569,13 +781,29 @@ function cdc_store_exam(array $input): array
     if ($errors !== []) {
         return $errors;
     }
-    db()->prepare('INSERT INTO examen_session (matiere, salle, debut, fin) VALUES (?, ?, ?, ?)')
+    db()->prepare("INSERT INTO examen_session (matiere, salle, debut, fin, statut) VALUES (?, ?, ?, ?, 'Ouverte')")
         ->execute([trim((string) $input['matiere']), trim($exam['salle']), $exam['debut'], $exam['fin']]);
+    return [];
+}
+
+function cdc_store_exam_lock(int $id): array
+{
+    cdc_store_ensure();
+    $query = db()->prepare('SELECT id_session, statut FROM examen_session WHERE id_session = ?');
+    $query->execute([$id]);
+    $row = $query->fetch();
+    if (!$row) {
+        return ['session' => 'Cette session est introuvable.'];
+    }
+    if (cdc_exam_locked($row)) {
+        return ['statut' => 'Cette session est déjà verrouillée.'];
+    }
+    db()->prepare("UPDATE examen_session SET statut = 'Verrouillée' WHERE id_session = ?")->execute([$id]);
     return [];
 }
 
 function cdc_store_exams(): array
 {
     cdc_store_ensure();
-    return db()->query('SELECT id_session, matiere, salle, debut, fin FROM examen_session ORDER BY debut DESC LIMIT 40')->fetchAll() ?: [];
+    return db()->query('SELECT id_session, matiere, salle, debut, fin, statut FROM examen_session ORDER BY debut DESC LIMIT 40')->fetchAll() ?: [];
 }
