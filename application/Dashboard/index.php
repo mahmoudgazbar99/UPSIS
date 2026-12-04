@@ -451,6 +451,13 @@ function dashboard_menu(): void {
         false,
         $serviceDeskTotal
       );
+      dashboard_menu_item(
+        'examens_sessions.php?embed=1',
+        'Sessions d’examen',
+        'Planifier une épreuve sans occuper deux fois la même salle',
+        'grades',
+        $num()
+      );
       $eliminationTotal = (int) presence_elimination_alerts(db())['counts']['total'];
       dashboard_menu_item(
         'alertes_elimination.php?embed=1',

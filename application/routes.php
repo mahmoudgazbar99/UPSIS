@@ -101,6 +101,8 @@ return [
 
     'services_institutionnels.php' => 'Services/services_institutionnels.php',
     'service_institutionnel.php' => 'Services/service_institutionnel.php',
+    'operations_metier.php' => 'Services/operations_metier.php',
+    'examens_sessions.php' => 'Services/examens_sessions.php',
 
     'journal_audit.php' => 'Admin/journal_audit.php',
     'demandes_etudiants.php' => 'Admin/demandes_etudiants.php',

@@ -161,7 +161,7 @@ function institutional_services_cards_html(array $counts = []): string
     $html = '';
     foreach (institutional_services_catalog() as $slug => $service) {
         $count = (int) ($counts[$slug] ?? 0);
-        $html .= '<a class="app-card service-desk-card" href="service_institutionnel.php?embed=1&amp;service='
+        $html .= '<a class="app-card service-desk-card" href="operations_metier.php?embed=1&amp;service='
             . rawurlencode($slug) . '">';
         $html .= '<span class="service-desk-kicker">Bureau</span>';
         $html .= '<strong>' . institutional_service_escape((string) $service['title']) . '</strong>';
