@@ -102,6 +102,7 @@ return [
     'journal_audit.php' => 'Admin/journal_audit.php',
     'demandes_etudiants.php' => 'Admin/demandes_etudiants.php',
     'demandes_etudiants_live.php' => 'Admin/demandes_etudiants_live.php',
+    'staff_notify_live.php' => 'Admin/staff_notify_live.php',
     'fix_utf8.php' => 'Admin/fix_utf8.php',
 
     'brand_logo.php' => 'support/brand_logo.php',

@@ -435,6 +435,28 @@ if (!function_exists('course_explorer_render')) {
         $files = $atRoot ? [] : course_explorer_children($folder, 'files');
         ?>
         <div class="course-explorer<?= $teacher ? '' : ' is-entering' ?>" data-course-explorer data-mode="<?= e($mode) ?>" data-current-folder="<?= $currentFolder ?>">
+            <?php if (!$teacher): ?>
+            <div class="student-course-loading" data-course-loading-skeleton hidden aria-hidden="true">
+                <div class="student-course-loading-tree sk-card">
+                    <span class="sk sk-line is-mid"></span>
+                    <span class="sk sk-line"></span>
+                    <span class="sk sk-line is-short"></span>
+                    <span class="sk sk-line"></span>
+                    <span class="sk sk-line is-mid"></span>
+                </div>
+                <div class="student-course-loading-content">
+                    <span class="sk sk-line is-mid"></span>
+                    <span class="sk sk-line is-short"></span>
+                    <div class="student-course-loading-grid">
+                        <div class="sk-card"><span class="sk sk-line is-mid"></span><span class="sk sk-line"></span></div>
+                        <div class="sk-card"><span class="sk sk-line is-mid"></span><span class="sk sk-line is-short"></span></div>
+                        <div class="sk-card"><span class="sk sk-line"></span><span class="sk sk-line is-mid"></span></div>
+                        <div class="sk-card"><span class="sk sk-line is-short"></span><span class="sk sk-line"></span></div>
+                    </div>
+                </div>
+            </div>
+            <span class="visually-hidden" data-course-loading-status role="status" aria-live="polite"></span>
+            <?php endif; ?>
             <div class="course-explorer-layout">
                 <aside class="course-pane course-tree-pane<?= $paneClass ?>" aria-label="Arborescence des cours">
                     <details class="course-tree-details" open data-course-tree-details>

@@ -8,18 +8,36 @@ require_admin();
 $pdo = db();
 student_portal_ensure($pdo);
 $message = '';
+$messageKind = 'warning';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
+    $kind = (string) ($_POST['kind'] ?? '');
+    $decision = (string) ($_POST['decision'] ?? '');
     $message = student_portal_admin_decide(
         $pdo,
-        (string) ($_POST['kind'] ?? ''),
+        $kind,
         (int) ($_POST['id'] ?? 0),
-        (string) ($_POST['decision'] ?? ''),
+        $decision,
         trim((string) ($_POST['commentaire'] ?? '')),
         (int) ($_SESSION['admin_id'] ?? 0),
         (string) ($_POST['response_date'] ?? ''),
         (string) ($_POST['response_time'] ?? '')
     );
+    if ($message === '') {
+        $messageKind = 'success';
+        $message = match ($kind) {
+            'groupe' => $decision === 'validee'
+                ? 'Demande de groupe traitée. L’étudiant a été notifié.'
+                : 'Demande de groupe refusée. L’étudiant a été notifié.',
+            'psy' => match ($decision) {
+                'validee' => 'Rendez-vous confirmé. L’étudiant a été notifié.',
+                'reprogrammee' => 'Rendez-vous reprogrammé. L’étudiant a été notifié.',
+                default => 'Rendez-vous refusé. L’étudiant a été notifié.',
+            },
+            'reclamation' => 'Réponse envoyée. L’étudiant a été notifié.',
+            default => 'Action enregistrée.',
+        };
+    }
 }
 
 $groups = $pdo->query('SELECT r.*, e.nom, e.prenom FROM student_group_request r INNER JOIN etudiant e ON e.id_etudiant = r.id_etudiant WHERE r.statut = "en_attente" ORDER BY r.created_at')->fetchAll();
@@ -29,7 +47,7 @@ $complaints = $pdo->query('SELECT c.*, e.nom, e.prenom FROM student_complaint c 
 page_head('Demandes étudiantes');
 ?>
 <h1 class="h3">Demandes étudiantes</h1>
-<?php if ($message !== ''): ?><div class="alert alert-warning"><?= e($message) ?></div><?php endif; ?>
+<?php if ($message !== ''): ?><div class="alert alert-<?= e($messageKind) ?>" role="status"><?= e($message) ?></div><?php endif; ?>
 <h2 class="h5">Groupes</h2>
 <?php if (!$groups): ?><p class="text-secondary">Aucune demande de groupe en attente.</p><?php endif; ?>
 <?php foreach ($groups as $row): ?>

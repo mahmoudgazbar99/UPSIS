@@ -26,6 +26,7 @@
     if (!body) return false;
     return body.classList.contains('is-staff-drawer-open')
       || body.classList.contains('is-staff-scroll-locked')
+      || body.classList.contains('is-student-inbox-open')
       || html.classList.contains('is-staff-scroll-locked')
       || body.classList.contains('modal-open')
       || !!document.querySelector('.modal.show');

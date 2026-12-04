@@ -1031,6 +1031,7 @@ function student_notifications_latest(PDO $pdo, int $studentId, int $limit = 25)
             'link' => student_notification_link($row['lien'] ?? null) ?? '',
             'is_read' => (int) $row['is_read'] === 1 ? 1 : 0,
             'date' => date('d/m/Y H:i', $created),
+            'created_at' => date('c', $created),
         ];
     }
     return $messages;
@@ -1049,6 +1050,21 @@ function student_notification_mark_read(PDO $pdo, int $studentId, int $notificat
     );
     $query->execute([$notificationId, $studentId]);
     return $query->rowCount() > 0;
+}
+
+function student_notifications_mark_all_read(PDO $pdo, int $studentId): int
+{
+    student_notifications_ensure_tables($pdo);
+    if ($studentId <= 0) {
+        return 0;
+    }
+    $query = $pdo->prepare(
+        'UPDATE etudiant_notifications
+         SET is_read = 1
+         WHERE id_etudiant = ? AND is_read = 0'
+    );
+    $query->execute([$studentId]);
+    return $query->rowCount();
 }
 
 function student_notification_delete(PDO $pdo, int $studentId, int $notificationId): bool

@@ -146,8 +146,7 @@ html[data-student-skin="nursing"] .student-space-cards button small,
 html[data-student-skin="nursing"] .student-space-lead,
 html[data-student-skin="nursing"] .student-space-sheet dt,
 html[data-student-skin="nursing"] .student-space td span,
-html[data-student-skin="nursing"] .student-inbox-empty,
-html[data-student-skin="nursing"] .student-inbox-item span,
+html[data-student-skin="nursing"] .student-inbox-empty-copy,
 html[data-student-skin="nursing"] .student-mail-headers dt {
   color: var(--muted);
 }
@@ -229,9 +228,14 @@ html[data-student-skin="nursing"] .student-skin-select select:focus-visible {
 
 html[data-student-skin="nursing"] .student-space-cards button span,
 html[data-student-skin="nursing"] .student-space th,
-html[data-student-skin="nursing"] .student-inbox-title,
 html[data-student-skin="nursing"] .student-mail-meta {
   color: var(--accent);
+}
+
+html[data-student-skin="nursing"] .student-inbox-title,
+html[data-student-skin="nursing"] .student-inbox-empty-title,
+html[data-student-skin="nursing"] .student-inbox-item-title {
+  color: var(--ink);
 }
 
 html[data-student-skin="nursing"] .student-space-cards button[aria-pressed="true"] {
@@ -292,55 +296,97 @@ html[data-student-skin="nursing"] .student-inbox-toggle:hover,
 html[data-student-skin="nursing"] .student-inbox-toggle[aria-expanded="true"] {
   background: var(--accent-soft);
   color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 html[data-student-skin="nursing"] .student-inbox-menu,
 html[data-student-skin="nursing"] .student-mail-modal .modal-content {
   border-color: var(--line-strong);
-  background: color-mix(in srgb, var(--surface) 78%, #fff);
+  background: color-mix(in srgb, var(--surface) 88%, #0b1220);
   color: var(--ink);
   box-shadow: var(--shadow);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
 }
 
 html[data-student-skin="nursing"][data-theme="light"] .student-inbox-menu {
-  background: color-mix(in srgb, var(--surface) 86%, #1c1917);
+  background: color-mix(in srgb, var(--surface) 94%, #fff);
+}
+
+html[data-student-skin="nursing"] .student-inbox-menu {
+  --inbox-surface: color-mix(in srgb, var(--surface) 92%, #0b1220);
+  --inbox-ink: var(--ink);
+  --inbox-muted: var(--muted);
+  --inbox-accent: var(--accent);
+  --inbox-type-results: var(--accent);
+  background: color-mix(in srgb, var(--surface) 92%, #0b1220);
+}
+
+html[data-student-skin="nursing"] .student-inbox-menu.is-phone-sheet {
+  --inbox-surface: #16181f;
+}
+
+html[data-theme="light"][data-student-skin="nursing"] .student-inbox-menu.is-phone-sheet {
+  --inbox-surface: #f3f1ec;
+}
+
+html[data-student-skin="nursing"] .student-inbox-subtitle,
+html[data-student-skin="nursing"] .student-inbox-item-preview,
+html[data-student-skin="nursing"] .student-inbox-item-time,
+html[data-student-skin="nursing"] .student-inbox-group-label,
+html[data-student-skin="nursing"] .student-inbox-more-btn {
+  color: var(--muted);
+}
+
+html[data-student-skin="nursing"] .student-inbox-badge {
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+
+html[data-student-skin="nursing"] .student-inbox-mark-all {
+  color: var(--accent);
 }
 
 html[data-student-skin="nursing"] .student-inbox-item.is-unread {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 6%, var(--inbox-surface));
 }
 
 html[data-student-skin="nursing"] .student-inbox-item.is-read,
 html[data-student-skin="nursing"] .student-inbox-item {
   color: var(--ink);
+  background: var(--inbox-surface);
 }
 
 html[data-student-skin="nursing"] .student-inbox-item:hover {
-  background: var(--accent-soft);
+  background: color-mix(in srgb, #fff 4%, var(--inbox-surface));
 }
 
-html[data-student-skin="nursing"] .student-inbox-clear {
-  border-color: color-mix(in srgb, #b91c1c 55%, var(--line));
-  color: #b91c1c;
+html[data-student-skin="nursing"][data-theme="light"] .student-inbox-item:hover {
+  background: color-mix(in srgb, #000 4%, var(--inbox-surface));
 }
 
-html[data-student-skin="nursing"][data-theme="dark"] .student-inbox-clear,
-html[data-student-skin="nursing"]:not([data-theme="light"]) .student-inbox-clear {
-  color: #fecaca;
+html[data-student-skin="nursing"] .student-inbox-item.is-unread:hover {
+  background: color-mix(in srgb, var(--accent) 6%, color-mix(in srgb, #fff 4%, var(--inbox-surface)));
 }
 
-html[data-student-skin="nursing"] .student-inbox-row .student-inbox-item,
-html[data-student-skin="nursing"] .student-inbox-row .student-inbox-item.is-unread,
-html[data-student-skin="nursing"] .student-inbox-row .student-inbox-item.is-read,
-html[data-student-skin="nursing"] .student-inbox-row .student-inbox-item:hover {
-  background: color-mix(in srgb, var(--surface) 72%, #fff);
+html[data-student-skin="nursing"] .student-inbox-item.is-unread:active {
+  background: color-mix(in srgb, var(--accent) 6%, color-mix(in srgb, #fff 6%, var(--inbox-surface)));
 }
 
-html[data-student-skin="nursing"][data-theme="light"] .student-inbox-row .student-inbox-item,
-html[data-student-skin="nursing"][data-theme="light"] .student-inbox-row .student-inbox-item.is-unread,
-html[data-student-skin="nursing"][data-theme="light"] .student-inbox-row .student-inbox-item.is-read,
-html[data-student-skin="nursing"][data-theme="light"] .student-inbox-row .student-inbox-item:hover {
-  background: color-mix(in srgb, var(--surface) 84%, #1c1917);
+html[data-student-skin="nursing"][data-theme="light"] .student-inbox-item.is-unread:hover {
+  background: color-mix(in srgb, var(--accent) 6%, color-mix(in srgb, #000 4%, var(--inbox-surface)));
+}
+
+html[data-student-skin="nursing"][data-theme="light"] .student-inbox-item.is-unread:active {
+  background: color-mix(in srgb, var(--accent) 6%, color-mix(in srgb, #000 6%, var(--inbox-surface)));
+}
+
+html[data-student-skin="nursing"] .student-inbox-unread-dot {
+  background: var(--accent);
+}
+
+html[data-student-skin="nursing"] .student-inbox-more-menu {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
 }
 
 html[data-student-skin="nursing"] .student-mail-ribbon {

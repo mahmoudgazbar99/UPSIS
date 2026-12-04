@@ -7,6 +7,7 @@ require_once app_path('support/emploi_pdf.php');
 require_once app_path('support/course_library.php');
 require_once app_path('support/course_explorer_view.php');
 require_once app_path('support/student_portal.php');
+require_once app_path('support/student_timetable.php');
 require_once app_path('support/stage_service.php');
 
 /**
@@ -83,6 +84,8 @@ $attestationMotif = '';
 $attestationQueued = false;
 $attestationBoard = ['state' => 'none', 'message' => ''];
 $inbox = ['unread' => 0, 'stamp' => '0', 'messages' => []];
+$studentSchedule = null;
+$studentScheduleError = '';
 $portalPlan = [];
 $portalAbsences = [];
 $portalGroup = null;
@@ -114,6 +117,10 @@ try {
         dashboard_refuse_session();
     }
 
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        student_timetable_handle_request($pdo, (int) $studentId, $profile);
+    }
+
     $explorerFragment = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
         && (string) ($_GET['fragment'] ?? '') === 'explorer';
 
@@ -127,6 +134,12 @@ try {
         }
     } else {
     $inbox = student_notifications_payload($pdo, $studentId);
+    try {
+        $studentSchedule = student_timetable_get($pdo, (int) $studentId);
+    } catch (Throwable $exception) {
+        $studentScheduleError = 'Votre emploi du temps enregistré ne peut pas être chargé pour le moment.';
+        error_log('dashboard student timetable load: ' . $exception->getMessage());
+    }
     $attestationOpen = attestation_feature_active($pdo);
     $attestationCin = '';
     $attestationMotif = '';
@@ -383,16 +396,18 @@ if (!empty($explorerFragment)) {
   <link href="assets/theme-tokens.css?v=1" rel="stylesheet">
   <link href="assets/lenis.css?v=1" rel="stylesheet">
   <link href="assets/motion.css?v=3" rel="stylesheet">
-  <link href="assets/student-space.css?v=31" rel="stylesheet">
-  <link href="assets/student-portal-shell.css?v=16" rel="stylesheet">
-  <link href="assets/student-theme.css?v=19" rel="stylesheet">
+  <link href="assets/student-space.css?v=35" rel="stylesheet">
+  <link href="assets/student-timetable.css?v=1" rel="stylesheet">
+  <link href="assets/student-portal-shell.css?v=21" rel="stylesheet">
+  <link href="assets/student-theme.css?v=22" rel="stylesheet">
   <link href="assets/student-lightswind.css?v=4" rel="stylesheet">
-  <link href="assets/espace-etudiant-lw.css?v=1" rel="stylesheet">
+  <link href="assets/espace-etudiant-lw.css?v=3" rel="stylesheet">
   <link href="assets/lw-theme-toggle.css?v=1" rel="stylesheet">
   <link href="assets/skeleton.css?v=3" rel="stylesheet">
   <link href="assets/success-lottie.css?v=3" rel="stylesheet">
-  <link href="assets/course-explorer.css?v=2" rel="stylesheet">
+  <link href="assets/course-explorer.css?v=3" rel="stylesheet">
   <script src="assets/course-explorer.js?v=2" defer></script>
+  <script src="assets/student-timetable.js?v=1" defer></script>
 </head>
 <body class="student-space">
   <div class="student-ec-topline" aria-hidden="true"></div>
@@ -413,32 +428,35 @@ if (!empty($explorerFragment)) {
     </div>
     <div class="student-space-bar-actions">
       <?php student_theme_select(); ?>
-      <div class="dropdown student-inbox">
-        <button class="student-inbox-toggle dropdown-toggle" type="button" id="studentInboxToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Boîte de réception">
-          <i class="bi bi-bell-fill" aria-hidden="true"></i>
+      <div class="student-inbox" data-student-inbox>
+        <button class="student-inbox-toggle" type="button" id="studentInboxToggle" aria-expanded="false" aria-haspopup="dialog" aria-controls="studentInboxPanel" aria-label="Notifications">
+          <svg class="student-inbox-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
           <span class="student-inbox-badge" id="studentInboxBadge"<?= ((int) $inbox['unread'] > 0) ? '' : ' hidden' ?>><?= (int) $inbox['unread'] > 99 ? '99+' : (int) $inbox['unread'] ?></span>
         </button>
-        <div class="dropdown-menu dropdown-menu-end student-inbox-menu" aria-labelledby="studentInboxToggle">
-          <div class="student-inbox-head">
-            <p class="student-inbox-title">Messages</p>
-            <button type="button" class="student-inbox-clear" id="studentInboxClear"<?= $inbox['messages'] ? '' : ' hidden' ?>>Effacer tout</button>
-          </div>
-          <p class="student-inbox-error" id="studentInboxError" hidden role="alert"></p>
-          <div id="studentInboxList">
-            <?php if (!$inbox['messages']): ?>
-              <p class="student-inbox-empty">No notifications yet</p>
-            <?php else: ?>
-              <?php foreach ($inbox['messages'] as $note): ?>
-                <?php $noteLink = is_string($note['link'] ?? null) ? $note['link'] : ''; ?>
-                <div class="student-inbox-row" data-notif-id="<?= (int) $note['id'] ?>">
-                  <button type="button" class="student-inbox-delete" data-notif-delete="<?= (int) $note['id'] ?>" aria-label="Supprimer ce message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M8 7l1 13h6l1-13"/></svg><span>Supprimer</span></button>
-                  <button type="button" class="student-inbox-item<?= ((int) $note['is_read'] === 1) ? ' is-read' : ' is-unread' ?>" data-notif-id="<?= (int) $note['id'] ?>"<?= $noteLink !== '' ? ' data-notif-link="' . e($noteLink) . '"' : '' ?>>
-                    <strong><?php if (dashboard_course_link($noteLink)): ?><i class="bi bi-folder2-open me-1" aria-hidden="true"></i><?php endif; ?><?= e($note['sujet']) ?></strong>
-                    <span><?= e($note['date']) ?></span>
-                  </button>
+        <div class="student-inbox-menu" id="studentInboxPanel" role="dialog" aria-modal="true" aria-labelledby="studentInboxTitle" data-student-inbox-panel hidden>
+          <div class="student-inbox-sheet-handle" aria-hidden="true"></div>
+          <header class="student-inbox-head">
+            <div class="student-inbox-head-top">
+              <h2 class="student-inbox-title" id="studentInboxTitle">Notifications</h2>
+              <div class="student-inbox-more">
+                <button type="button" class="student-inbox-more-btn" id="studentInboxMore" aria-expanded="false" aria-haspopup="menu" aria-controls="studentInboxMoreMenu" aria-label="Plus d’actions">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+                </button>
+                <div class="student-inbox-more-menu" id="studentInboxMoreMenu" role="menu" hidden>
+                  <button type="button" class="student-inbox-more-item" id="studentInboxClear" role="menuitem"<?= $inbox['messages'] ? '' : ' disabled' ?>>Tout effacer</button>
                 </div>
-              <?php endforeach; ?>
-            <?php endif; ?>
+              </div>
+            </div>
+            <div class="student-inbox-head-meta" data-student-inbox-meta<?= ((int) $inbox['unread'] > 0) ? '' : ' hidden' ?>>
+              <p class="student-inbox-subtitle" data-student-inbox-subtitle><?= (int) $inbox['unread'] === 1 ? '1 non lue' : ((int) $inbox['unread'] . ' non lues') ?></p>
+              <button type="button" class="student-inbox-mark-all" id="studentInboxMarkAll">Tout marquer comme lu</button>
+            </div>
+          </header>
+          <p class="student-inbox-error" id="studentInboxError" hidden role="alert"></p>
+          <div id="studentInboxList" class="student-inbox-list" data-student-inbox-list></div>
+          <div class="student-inbox-snackbar" id="studentInboxSnackbar" role="status" aria-live="polite" hidden>
+            <span id="studentInboxSnackbarMessage"></span>
+            <button type="button" id="studentInboxUndo" hidden>Annuler</button>
           </div>
         </div>
       </div>
@@ -672,6 +690,9 @@ if (!empty($explorerFragment)) {
 
     <section class="student-space-sheet<?= $openPanel === 'emploi' ? ' is-entering' : '' ?>" data-glow data-sheet="emploi"<?= $openPanel === 'emploi' ? '' : ' hidden' ?>>
       <h1>Emploi du temps</h1>
+      <?php require app_path('support/student_timetable_view.php'); ?>
+      <details class="student-timetable-published">
+        <summary>Consulter l’emploi du temps publié par l’établissement</summary>
       <?php if ($emploiPdfs === [] && $timetableBySemester === []): ?>
         <p class="student-space-lead">Aucun emploi du temps n’est encore publié pour vos groupes.</p>
       <?php endif; ?>
@@ -714,6 +735,7 @@ if (!empty($explorerFragment)) {
           <?php endforeach; ?>
         <?php endforeach; ?>
       <?php endif; ?>
+      </details>
     </section>
 
     <section class="student-space-sheet" data-glow data-sheet="plan"<?= $openPanel === 'plan' ? '' : ' hidden' ?>>
@@ -1175,8 +1197,131 @@ if (!empty($explorerFragment)) {
   </script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="assets/lenis.min.js?v=1" defer></script>
-  <script src="assets/lenis-init.js?v=1" defer></script>
+  <script src="assets/lenis-init.js?v=2" defer></script>
   <script src="assets/motion.js?v=3" defer></script>
+  <script>
+  (function () {
+    var root = document.querySelector('[data-student-inbox]');
+    var toggle = document.getElementById('studentInboxToggle');
+    var panel = document.querySelector('[data-student-inbox-panel]');
+    if (!root || !toggle || !panel) return;
+
+    var home = panel.parentNode;
+    var phoneMq = window.matchMedia('(max-width: 767.98px)');
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var open = false;
+    var closeTimer = 0;
+    var closeCallback = null;
+    var scrim = document.createElement('button');
+    scrim.type = 'button';
+    scrim.className = 'student-inbox-scrim';
+    scrim.setAttribute('aria-label', 'Fermer les notifications');
+    scrim.hidden = true;
+    document.body.appendChild(scrim);
+
+    function isPhone() {
+      return phoneMq.matches;
+    }
+
+    function finishClose() {
+      if (closeTimer) window.clearTimeout(closeTimer);
+      closeTimer = 0;
+      panel.hidden = true;
+      panel.classList.remove('is-open', 'is-phone-sheet', 'is-closing');
+      scrim.hidden = true;
+      scrim.classList.remove('is-closing');
+      if (home && panel.parentNode !== home) home.appendChild(panel);
+      document.body.classList.remove('is-student-inbox-open');
+      var moreMenu = document.getElementById('studentInboxMoreMenu');
+      var moreBtn = document.getElementById('studentInboxMore');
+      if (moreMenu) moreMenu.hidden = true;
+      if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+      toggle.focus();
+      var callback = closeCallback;
+      closeCallback = null;
+      if (callback) callback();
+    }
+
+    function setOpen(next, options) {
+      var opts = options || {};
+      var wasOpen = open;
+      open = !!next;
+      if (wasOpen && !open && typeof window.studentInboxFlushPending === 'function') {
+        window.studentInboxFlushPending();
+      }
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+
+      if (open) {
+        if (closeTimer) window.clearTimeout(closeTimer);
+        closeTimer = 0;
+        closeCallback = null;
+        document.body.classList.toggle('is-student-inbox-open', isPhone());
+        if (isPhone()) {
+          document.body.appendChild(scrim);
+          document.body.appendChild(panel);
+          panel.classList.add('is-phone-sheet');
+          panel.classList.remove('is-closing');
+          scrim.hidden = false;
+          scrim.classList.remove('is-closing');
+        } else {
+          if (home && panel.parentNode !== home) home.appendChild(panel);
+          panel.classList.remove('is-phone-sheet');
+          scrim.hidden = true;
+        }
+        panel.hidden = false;
+        panel.classList.add('is-open');
+        try {
+          window.dispatchEvent(new CustomEvent('student-inbox:open'));
+        } catch (error) {}
+        window.setTimeout(function () {
+          var focusable = panel.querySelector('.student-inbox-mark-all, .student-inbox-item, .student-inbox-more-btn');
+          if (focusable) focusable.focus();
+        }, 20);
+        return;
+      }
+
+      if (opts.animate && wasOpen && isPhone() && !reduceMotion) {
+        closeCallback = typeof opts.afterClose === 'function' ? opts.afterClose : null;
+        panel.classList.add('is-closing');
+        scrim.classList.add('is-closing');
+        closeTimer = window.setTimeout(finishClose, 320);
+        return;
+      }
+
+      closeCallback = typeof opts.afterClose === 'function' ? opts.afterClose : null;
+      finishClose();
+    }
+
+    window.studentInboxClose = function (afterClose) {
+      setOpen(false, { animate: true, afterClose: afterClose });
+    };
+
+    toggle.addEventListener('click', function (event) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(!open);
+    });
+
+    scrim.addEventListener('click', function () {
+      setOpen(false);
+    });
+
+    document.addEventListener('click', function (event) {
+      if (!open) return;
+      var target = event.target;
+      if (root.contains(target) || panel.contains(target) || scrim.contains(target)) return;
+      setOpen(false);
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && open) setOpen(false);
+    });
+
+    phoneMq.addEventListener('change', function () {
+      if (open) setOpen(true);
+    });
+  })();
+  </script>
   <script>
   (function () {
     var COURSE_LINK = /^dashboard\.php\?panel=cours(?:&cours=\d{1,10}(?:&dossier=\d{1,10})?)?$/;
@@ -1693,6 +1838,9 @@ if (!empty($explorerFragment)) {
     var inbox = <?= json_encode($inbox, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     var listEl = document.getElementById('studentInboxList');
     var clearEl = document.getElementById('studentInboxClear');
+    var snackbarEl = document.getElementById('studentInboxSnackbar');
+    var snackbarMessageEl = document.getElementById('studentInboxSnackbarMessage');
+    var undoEl = document.getElementById('studentInboxUndo');
     var badgeEl = document.getElementById('studentInboxBadge');
     var toggleEl = document.getElementById('studentInboxToggle');
     var modalEl = document.getElementById('studentMailModal');
@@ -1706,6 +1854,113 @@ if (!empty($explorerFragment)) {
       node.textContent = value == null ? '' : String(value);
       return node.innerHTML;
     }
+    var metaEl = document.querySelector('[data-student-inbox-meta]');
+    var subtitleEl = document.querySelector('[data-student-inbox-subtitle]');
+    var markAllEl = document.getElementById('studentInboxMarkAll');
+    var moreBtn = document.getElementById('studentInboxMore');
+    var moreMenu = document.getElementById('studentInboxMoreMenu');
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var pendingDelete = null;
+    var pendingDeleteTimer = 0;
+    var snackbarTimer = 0;
+    var snackbarVersion = 0;
+    var inFlightDeletes = Object.create(null);
+    var swipe = null;
+    var suppressSwipeClick = null;
+    var shortDateFmt = typeof Intl !== 'undefined' && Intl.DateTimeFormat
+      ? new Intl.DateTimeFormat('fr', { day: 'numeric', month: 'short' })
+      : null;
+
+    function noteLink(note) {
+      return note && typeof note.link === 'string' ? note.link : '';
+    }
+    function noteCreatedAt(note) {
+      if (note && note.created_at) {
+        var parsed = Date.parse(note.created_at);
+        if (!Number.isNaN(parsed)) return parsed;
+      }
+      if (note && note.date && /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(String(note.date))) {
+        var parts = String(note.date).match(/(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})/);
+        if (parts) {
+          return new Date(+parts[3], +parts[2] - 1, +parts[1], +parts[4], +parts[5]).getTime();
+        }
+      }
+      return Date.now();
+    }
+    function formatRelative(ms) {
+      var diffSec = Math.round((Date.now() - ms) / 1000);
+      if (diffSec < 45) return 'À l’instant';
+      if (diffSec < 3600) {
+        var mins = Math.max(1, Math.round(diffSec / 60));
+        return 'Il y a ' + mins + ' min';
+      }
+      if (diffSec < 86400) {
+        var hours = Math.max(1, Math.round(diffSec / 3600));
+        return 'Il y a ' + hours + ' h';
+      }
+      if (diffSec < 86400 * 7) {
+        var days = Math.max(1, Math.round(diffSec / 86400));
+        return 'Il y a ' + days + ' j';
+      }
+      return shortDateFmt ? shortDateFmt.format(ms) : '';
+    }
+    function noteType(note) {
+      var sujet = String((note && note.sujet) || '').toLowerCase();
+      var link = noteLink(note);
+      if (/réclamation|reclamation|réponse à votre/.test(sujet)) return 'complaint';
+      if (/résultat|resultat|publié|publie/.test(sujet) || /envoyer_resultats|releve|résultats/.test(link)) return 'results';
+      if (/groupe|permutation/.test(sujet) || /panel=groupe/.test(link)) return 'group';
+      if (COURSE_LINK.test(link) || /cours|dossier/.test(sujet)) return 'course';
+      return 'default';
+    }
+    function notePreview(note) {
+      var body = String((note && note.message_body) || '').trim();
+      if (body) return body;
+      var type = noteType(note);
+      var sujet = String((note && note.sujet) || '');
+      if (type === 'complaint') return 'Votre réclamation a reçu une réponse.';
+      if (type === 'results') {
+        var year = sujet.match(/20\d{2}(?:\s*[-–]\s*20\d{2})?/);
+        return year ? ('Vos résultats ' + year[0] + ' sont disponibles.') : 'Vos résultats sont disponibles.';
+      }
+      if (type === 'group') {
+        if (/refus/.test(sujet.toLowerCase())) return 'Votre demande de groupe a été refusée.';
+        return 'Votre demande de groupe a été acceptée.';
+      }
+      return sujet;
+    }
+    function typeIconSvg(type) {
+      if (type === 'results') {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>';
+      }
+      if (type === 'complaint') {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8M8 13h5"/></svg>';
+      }
+      if (type === 'group') {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+      }
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>';
+    }
+    function startOfDay(ms) {
+      var d = new Date(ms);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime();
+    }
+    function groupKey(ms) {
+      var today = startOfDay(Date.now());
+      var day = startOfDay(ms);
+      var diff = Math.round((today - day) / 86400000);
+      if (diff <= 0) return 'today';
+      if (diff === 1) return 'yesterday';
+      if (diff < 7) return 'week';
+      return 'older';
+    }
+    var groupLabels = {
+      today: 'Aujourd’hui',
+      yesterday: 'Hier',
+      week: 'Cette semaine',
+      older: 'Plus ancien'
+    };
     function setBadge(count) {
       if (!badgeEl || !toggleEl) return;
       var unread = Number(count) || 0;
@@ -1713,63 +1968,85 @@ if (!empty($explorerFragment)) {
       badgeEl.textContent = unread > 99 ? '99+' : String(unread);
       toggleEl.setAttribute(
         'aria-label',
-        unread < 1 ? 'Boîte de réception, aucun message non lu' : 'Boîte de réception, ' + unread + ' message' + (unread > 1 ? 's' : '') + ' non lu' + (unread > 1 ? 's' : '')
+        unread < 1 ? 'Notifications, aucune non lue' : 'Notifications, ' + unread + ' non lue' + (unread > 1 ? 's' : '')
       );
+      if (subtitleEl) {
+        subtitleEl.textContent = unread === 1 ? '1 non lue' : (unread + ' non lues');
+      }
+      if (metaEl) metaEl.hidden = unread < 1;
+      if (markAllEl) markAllEl.hidden = unread < 1;
     }
-    function noteLink(note) {
-      return note && typeof note.link === 'string' ? note.link : '';
-    }
-    var swiping = false;
     function setClearVisible(hasMessages) {
       if (!clearEl) return;
-      clearEl.hidden = !hasMessages;
+      clearEl.disabled = !hasMessages;
+    }
+    function hiddenDeleteUnreadCount() {
+      var unread = pendingDelete && Number(pendingDelete.note.is_read) !== 1 ? 1 : 0;
+      Object.keys(inFlightDeletes).forEach(function (id) {
+        if (Number(inFlightDeletes[id].note.is_read) !== 1) unread++;
+      });
+      return unread;
+    }
+    function refreshRelativeTimes() {
+      if (!listEl) return;
+      listEl.querySelectorAll('time[data-created-at]').forEach(function (node) {
+        var ms = Date.parse(node.getAttribute('data-created-at') || '');
+        if (Number.isNaN(ms)) return;
+        node.textContent = formatRelative(ms);
+      });
     }
     function renderList(messages) {
       if (!listEl) return;
-      if (swiping) return;
       if (!messages || !messages.length) {
-        listEl.innerHTML = '<p class="student-inbox-empty">No notifications yet</p>';
+        listEl.innerHTML =
+          '<div class="student-inbox-empty" role="status">' +
+            '<span class="student-inbox-empty-icon" aria-hidden="true">' + typeIconSvg('default') + '</span>' +
+            '<p class="student-inbox-empty-title">Aucune notification</p>' +
+            '<p class="student-inbox-empty-copy">Les réponses à vos réclamations, les résultats et les demandes de groupe apparaîtront ici.</p>' +
+          '</div>';
         setClearVisible(false);
         return;
       }
       setClearVisible(true);
-      var fragment = document.createDocumentFragment();
+      var buckets = { today: [], yesterday: [], week: [], older: [] };
       messages.forEach(function (note) {
-        var unread = Number(note.is_read) !== 1;
-        var link = noteLink(note);
-        var id = String(Number(note.id));
-        var row = document.createElement('div');
-        row.className = 'student-inbox-row';
-        row.setAttribute('data-notif-id', id);
-        var remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'student-inbox-delete';
-        remove.setAttribute('data-notif-delete', id);
-        remove.setAttribute('aria-label', 'Supprimer ce message');
-        remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M8 7l1 13h6l1-13"/></svg><span>Supprimer</span>';
-        var item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'student-inbox-item' + (unread ? ' is-unread' : ' is-read');
-        item.setAttribute('data-notif-id', id);
-        if (link !== '') item.setAttribute('data-notif-link', link);
-        var title = document.createElement('strong');
-        if (COURSE_LINK.test(link)) {
-          var icon = document.createElement('i');
-          icon.className = 'bi bi-folder2-open me-1';
-          icon.setAttribute('aria-hidden', 'true');
-          title.appendChild(icon);
-        }
-        title.appendChild(document.createTextNode(note.sujet == null ? '' : String(note.sujet)));
-        var date = document.createElement('span');
-        date.textContent = note.date == null ? '' : String(note.date);
-        item.appendChild(title);
-        item.appendChild(date);
-        row.appendChild(remove);
-        row.appendChild(item);
-        fragment.appendChild(row);
+        buckets[groupKey(noteCreatedAt(note))].push(note);
       });
-      listEl.textContent = '';
-      listEl.appendChild(fragment);
+      var html = '';
+      ['today', 'yesterday', 'week', 'older'].forEach(function (key) {
+        var items = buckets[key];
+        if (!items.length) return;
+        html += '<section class="student-inbox-group" data-group="' + key + '">';
+        html += '<h3 class="student-inbox-group-label">' + groupLabels[key] + '</h3>';
+        html += '<ul class="student-inbox-rows">';
+        items.forEach(function (note, index) {
+          var unread = Number(note.is_read) !== 1;
+          var link = noteLink(note);
+          var id = String(Number(note.id));
+          var type = noteType(note);
+          var created = noteCreatedAt(note);
+          var iso = note.created_at || new Date(created).toISOString();
+          var fullDate = note.date || '';
+          var preview = notePreview(note);
+          html += '<li class="student-inbox-row' + (index === items.length - 1 ? ' is-last' : '') + '" data-notif-id="' + id + '">';
+          html += '<span class="student-inbox-swipe-underlay" aria-hidden="true"><i class="bi bi-trash3 student-inbox-trash-icon"></i></span>';
+          html += '<button type="button" class="student-inbox-item is-' + type + (unread ? ' is-unread' : ' is-read') + '" data-notif-id="' + id + '"' +
+            (link !== '' ? ' data-notif-link="' + escapeText(link) + '"' : '') + '>';
+          html += '<span class="student-inbox-icon-tile" aria-hidden="true">' + typeIconSvg(type) + '</span>';
+          html += '<span class="student-inbox-copy">';
+          html += '<span class="student-inbox-item-title">' + escapeText(note.sujet || '') +
+            (unread ? '<span class="visually-hidden"> Non lue</span>' : '') + '</span>';
+          if (preview) html += '<span class="student-inbox-item-preview">' + escapeText(preview) + '</span>';
+          html += '<time class="student-inbox-item-time" datetime="' + escapeText(iso) + '" data-created-at="' + escapeText(iso) + '" title="' + escapeText(fullDate) + '">' +
+            escapeText(formatRelative(created)) + '</time>';
+          html += '</span>';
+          if (unread) html += '<span class="student-inbox-unread-dot" aria-hidden="true"></span>';
+          html += '</button>';
+          html += '<button type="button" class="student-inbox-delete-button" data-delete-notif-id="' + id + '" aria-label="Effacer la notification"><i class="bi bi-trash3" aria-hidden="true"></i></button></li>';
+        });
+        html += '</ul></section>';
+      });
+      listEl.innerHTML = html;
     }
     var knownIds = {};
     function rememberIds(messages) {
@@ -1788,10 +2065,32 @@ if (!empty($explorerFragment)) {
     }
     function applyInbox(data) {
       if (!data) return;
-      inbox = data;
+      var hiddenIds = Object.create(null);
+      (data.messages || []).forEach(function (note) {
+        var id = Number(note.id);
+        if (pendingDelete && id === pendingDelete.id) {
+          pendingDelete.note = note;
+          pendingDelete.wasUnread = Number(note.is_read) !== 1;
+          hiddenIds[id] = true;
+        }
+        if (inFlightDeletes[id]) {
+          inFlightDeletes[id].note = note;
+          inFlightDeletes[id].wasUnread = Number(note.is_read) !== 1;
+          hiddenIds[id] = true;
+        }
+      });
+      if (pendingDelete) hiddenIds[pendingDelete.id] = true;
+      Object.keys(inFlightDeletes).forEach(function (id) { hiddenIds[Number(id)] = true; });
+      var messages = (data.messages || []).filter(function (note) {
+        return !hiddenIds[Number(note.id)];
+      });
+      inbox = Object.assign({}, data, {
+        messages: messages,
+        unread: Math.max(0, (Number(data.unread) || 0) - hiddenDeleteUnreadCount())
+      });
       stamp = String(data.stamp || '');
-      setBadge(data.unread);
-      renderList(data.messages || []);
+      setBadge(inbox.unread);
+      renderList(messages);
       renderAttestationBoard(data.attestation || null);
       rememberIds(data.messages);
     }
@@ -1813,7 +2112,7 @@ if (!empty($explorerFragment)) {
       }
       return null;
     }
-    function inboxPost(fields) {
+    function inboxPost(fields, requireSuccess, beforeApply) {
       var body = new URLSearchParams();
       body.set('csrf_token', csrf);
       Object.keys(fields).forEach(function (key) { body.set(key, String(fields[key])); });
@@ -1825,349 +2124,464 @@ if (!empty($explorerFragment)) {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
         body: body.toString()
       })
-        .then(function (response) { return response.ok ? response.json() : null; })
-        .then(function (data) { if (data) applyInbox(data); return data; })
-        .catch(function () { return null; });
+        .then(function (response) {
+          if (!response.ok) {
+            if (requireSuccess) throw new Error('Notification request failed (' + response.status + ').');
+            return null;
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          if (requireSuccess && (!data || !Array.isArray(data.messages) || data.authenticated === false)) {
+            throw new Error('Notification delete returned an invalid response.');
+          }
+          if (data) {
+            if (beforeApply) beforeApply();
+            applyInbox(data);
+          }
+          return data;
+        })
+        .catch(function (error) {
+          if (requireSuccess) throw error;
+          return null;
+        });
     }
     function markRead(id) {
       return inboxPost({ id_notif: String(id) });
     }
-    function dropLocal(id) {
-      var key = String(id);
-      if (inbox && inbox.messages) {
-        inbox.messages = inbox.messages.filter(function (note) { return String(note.id) !== key; });
-        inbox.unread = inbox.messages.filter(function (note) { return Number(note.is_read) !== 1; }).length;
-        inbox.stamp = String(inbox.unread) + ':local:' + inbox.messages.length;
-        stamp = inbox.stamp;
+    function markReadLocal(id) {
+      var note = findMessage(id);
+      if (!note || Number(note.is_read) === 1) return;
+      note.is_read = 1;
+      if (inbox) {
+        inbox.unread = inbox.messages.filter(function (item) { return Number(item.is_read) !== 1; }).length;
+        setBadge(inbox.unread);
       }
-      if (listEl) {
-        var row = listEl.querySelector('.student-inbox-row[data-notif-id="' + key + '"]');
-        if (row) row.remove();
-        if (!listEl.querySelector('.student-inbox-row')) {
-          listEl.innerHTML = '<p class="student-inbox-empty">No notifications yet</p>';
-          setClearVisible(false);
+      if (!listEl) return;
+      var item = listEl.querySelector('.student-inbox-item[data-notif-id="' + String(id) + '"]');
+      if (!item) return;
+      item.classList.remove('is-unread');
+      item.classList.add('is-read');
+      var dot = item.querySelector('.student-inbox-unread-dot');
+      var sr = item.querySelector('.visually-hidden');
+      if (sr) sr.remove();
+      if (dot) {
+        if (reduceMotion) {
+          dot.remove();
+        } else {
+          dot.classList.add('is-fading');
+          window.setTimeout(function () { if (dot.parentNode) dot.remove(); }, 160);
         }
       }
-      setBadge(inbox ? inbox.unread : 0);
-    }
-    var deletingIds = {};
-    function deleteNote(id) {
-      var key = String(id);
-      if (deletingIds[key]) return Promise.resolve(false);
-      deletingIds[key] = true;
-      return inboxPost({ action: 'delete', id_notif: key }).then(function (data) {
-        delete deletingIds[key];
-        return !!data;
-      }, function () {
-        delete deletingIds[key];
-        return false;
-      });
     }
     function clearNotes() {
       return inboxPost({ action: 'clear' });
     }
+    function hideSnackbar() {
+      if (snackbarTimer) window.clearTimeout(snackbarTimer);
+      snackbarTimer = 0;
+      snackbarVersion++;
+      if (snackbarEl) snackbarEl.hidden = true;
+    }
+    function showSnackbar(message, undoRecord, autoHide) {
+      if (!snackbarEl || !snackbarMessageEl || !undoEl) return;
+      if (snackbarTimer) window.clearTimeout(snackbarTimer);
+      snackbarVersion++;
+      var version = snackbarVersion;
+      snackbarMessageEl.textContent = message;
+      undoEl.hidden = !undoRecord;
+      snackbarEl.hidden = false;
+      if (autoHide) {
+        snackbarTimer = window.setTimeout(function () {
+          if (snackbarVersion === version) hideSnackbar();
+        }, 5000);
+      }
+    }
+    function restoreDeletedNotification(record) {
+      if (!inbox || findMessage(record.note.id)) return;
+      var messages = inbox.messages || [];
+      var insertAt = -1;
+      if (record.nextId != null) {
+        insertAt = messages.findIndex(function (note) { return Number(note.id) === record.nextId; });
+      }
+      if (insertAt < 0 && record.previousId != null) {
+        var previousIndex = messages.findIndex(function (note) { return Number(note.id) === record.previousId; });
+        if (previousIndex >= 0) insertAt = previousIndex + 1;
+      }
+      if (insertAt < 0) insertAt = Math.max(0, Math.min(record.index, messages.length));
+      messages.splice(insertAt, 0, record.note);
+      inbox.messages = messages;
+      if (record.wasUnread) inbox.unread = (Number(inbox.unread) || 0) + 1;
+      stamp = '';
+      setBadge(inbox.unread);
+      setClearVisible(messages.length > 0);
+      renderList(messages);
+      if (record.restoreFocus) {
+        var restoredItem = listEl && listEl.querySelector('.student-inbox-item[data-notif-id="' + record.id + '"]');
+        if (restoredItem) restoredItem.focus();
+      }
+    }
+    function animateDeletedRow(record) {
+      var row = record.row;
+      if (reduceMotion || !row || !row.isConnected) {
+        renderList(inbox.messages || []);
+        return;
+      }
+      var item = row.querySelector('.student-inbox-item');
+      var underlay = row.querySelector('.student-inbox-swipe-underlay');
+      if (!item) {
+        renderList(inbox.messages || []);
+        return;
+      }
+      row.classList.remove('is-swiping', 'is-armed', 'is-returning');
+      row.classList.add('is-deleting');
+      item.style.willChange = '';
+      item.style.transform = 'translate3d(-100%, 0, 0)';
+      if (underlay) underlay.style.opacity = '1';
+      window.setTimeout(function () {
+        if (!row.isConnected) return;
+        var height = row.getBoundingClientRect().height;
+        row.style.height = height + 'px';
+        row.offsetHeight;
+        row.classList.add('is-collapsing');
+        row.style.height = '0px';
+        window.setTimeout(function () {
+          if (row.isConnected) renderList(inbox.messages || []);
+        }, 200);
+      }, 180);
+    }
+    function commitDelete(record) {
+      if (!record || record.committing) return;
+      record.committing = true;
+      var undoHadFocus = !!(undoEl && document.activeElement === undoEl);
+      if (pendingDelete === record) {
+        pendingDelete = null;
+        if (pendingDeleteTimer) window.clearTimeout(pendingDeleteTimer);
+        pendingDeleteTimer = 0;
+        hideSnackbar();
+      }
+      if (undoHadFocus) {
+        var nextItem = listEl && listEl.querySelector('.student-inbox-item');
+        if (nextItem) nextItem.focus();
+        else if (toggleEl) toggleEl.focus();
+      }
+      inFlightDeletes[record.id] = record;
+      inboxPost(
+        { action: 'delete', id_notif: record.id },
+        true,
+        function () { delete inFlightDeletes[record.id]; }
+      ).catch(function (error) {
+        delete inFlightDeletes[record.id];
+        restoreDeletedNotification(record);
+        console.error('Unable to delete student notification.', error);
+        showSnackbar("Impossible d'effacer la notification. Réessayez.", pendingDelete, true);
+      });
+    }
+    function flushPendingDelete() {
+      if (!pendingDelete) return;
+      var record = pendingDelete;
+      commitDelete(record);
+    }
+    function deleteNotification(id, row) {
+      if (!inbox || !inbox.messages || !inbox.messages.length) return;
+      if (pendingDelete) flushPendingDelete();
+      var index = inbox.messages.findIndex(function (note) { return Number(note.id) === Number(id); });
+      if (index < 0) return;
+      var note = inbox.messages[index];
+      var record = {
+        id: Number(note.id),
+        note: note,
+        index: index,
+        previousId: index > 0 ? Number(inbox.messages[index - 1].id) : null,
+        nextId: index + 1 < inbox.messages.length ? Number(inbox.messages[index + 1].id) : null,
+        wasUnread: Number(note.is_read) !== 1,
+        row: row || (listEl && listEl.querySelector('.student-inbox-row[data-notif-id="' + Number(id) + '"]')),
+        restoreFocus: !!(row && row.contains(document.activeElement))
+      };
+      pendingDelete = record;
+      inbox.messages.splice(index, 1);
+      if (record.wasUnread) inbox.unread = Math.max(0, (Number(inbox.unread) || 0) - 1);
+      setBadge(inbox.unread);
+      setClearVisible(inbox.messages.length > 0);
+      if (!record.row || reduceMotion) renderList(inbox.messages);
+      else animateDeletedRow(record);
+      showSnackbar('Notification effacée', record, false);
+      if (record.restoreFocus && undoEl) undoEl.focus();
+      pendingDeleteTimer = window.setTimeout(function () {
+        if (pendingDelete === record) flushPendingDelete();
+      }, 5000);
+    }
+    if (undoEl) {
+      undoEl.addEventListener('click', function () {
+        if (!pendingDelete) return;
+        var record = pendingDelete;
+        pendingDelete = null;
+        if (pendingDeleteTimer) window.clearTimeout(pendingDeleteTimer);
+        pendingDeleteTimer = 0;
+        hideSnackbar();
+        restoreDeletedNotification(record);
+      });
+    }
+    window.studentInboxFlushPending = flushPendingDelete;
+    window.addEventListener('pagehide', flushPendingDelete);
+    function markAllRead() {
+      return inboxPost({ action: 'mark_all' });
+    }
     function openMessage(id) {
       var note = findMessage(id);
       if (!note || !modalEl || typeof bootstrap === 'undefined') return;
-      subjectEl.textContent = note.sujet || '';
-      dateEl.textContent = note.date || '';
-      bodyEl.textContent = note.message_body || '';
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
-      if (Number(note.is_read) === 1) return;
-      markRead(id);
+      closeInbox(function () {
+        var wasUnread = Number(note.is_read) !== 1;
+        subjectEl.textContent = note.sujet || '';
+        dateEl.textContent = note.date || '';
+        bodyEl.textContent = note.message_body || '';
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        markReadLocal(id);
+        if (wasUnread) markRead(id);
+      });
     }
-    function closeInbox() {
-      if (!toggleEl || typeof bootstrap === 'undefined' || !bootstrap.Dropdown) return;
-      var dropdown = bootstrap.Dropdown.getInstance(toggleEl);
-      if (dropdown) dropdown.hide();
+    function closeInbox(afterClose) {
+      if (typeof window.studentInboxClose === 'function') {
+        window.studentInboxClose(afterClose);
+      } else if (afterClose) {
+        afterClose();
+      }
     }
     function followCourseLink(id, link) {
       var note = findMessage(id);
-      closeInbox();
-      openPanel('cours');
-      if (window.courseExplorer && typeof window.courseExplorer.navigate === 'function') {
-        window.courseExplorer.navigate(link, { push: true });
+      var wasUnread = note && Number(note.is_read) !== 1;
+      closeInbox(function () {
+        openPanel('cours');
+        if (window.courseExplorer && typeof window.courseExplorer.navigate === 'function') {
+          window.courseExplorer.navigate(link, { push: true });
+        } else {
+          window.location.assign(link);
+          return;
+        }
+        markReadLocal(id);
+        if (wasUnread) markRead(id);
+      });
+    }
+    function setMoreOpen(next) {
+      if (!moreBtn || !moreMenu) return;
+      moreMenu.hidden = !next;
+      moreBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    }
+    function paintSwipe(state, dx) {
+      if (!state || !state.row.isConnected) return;
+      var width = state.row.getBoundingClientRect().width || 1;
+      var travel = Math.max(0, Math.min(width, -dx));
+      var threshold = Math.min(width * 0.4, 160);
+      var armed = travel >= threshold;
+      state.dx = -travel;
+      state.row.classList.toggle('is-armed', armed);
+      state.item.style.transform = 'translate3d(' + state.dx + 'px, 0, 0)';
+      state.underlay.style.opacity = String(Math.min(1, travel / 48));
+      state.icon.style.opacity = String(Math.min(1, travel / 48));
+      if (armed) {
+        state.icon.style.transform = '';
       } else {
-        window.location.assign(link);
-        return;
+        state.icon.style.transform = 'scale(' + (0.8 + 0.2 * Math.min(1, travel / 48)) + ')';
       }
-      if (!note || Number(note.is_read) === 1) return;
-      markRead(id);
+    }
+    function springBack(state) {
+      if (!state || !state.row.isConnected) return;
+      state.row.classList.remove('is-swiping', 'is-armed');
+      state.row.classList.add('is-returning');
+      state.item.style.willChange = '';
+      state.item.style.transform = 'translate3d(0, 0, 0)';
+      state.underlay.style.opacity = '0';
+      state.icon.style.opacity = '0';
+      state.icon.style.transform = 'scale(0.8)';
+      window.setTimeout(function () {
+        if (!state.row.isConnected) return;
+        state.row.classList.remove('is-returning');
+        state.item.style.transform = '';
+        state.item.style.transition = '';
+        state.underlay.style.opacity = '';
+        state.icon.style.opacity = '';
+        state.icon.style.transform = '';
+      }, reduceMotion ? 0 : 250);
+    }
+    function beginSwipe(event) {
+      if (swipe || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      var item = event.target.closest('.student-inbox-item[data-notif-id]');
+      if (!item || !listEl.contains(item)) return;
+      var row = item.closest('.student-inbox-row');
+      if (!row || row.classList.contains('is-returning') || row.classList.contains('is-deleting')) return;
+      swipe = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        lastX: event.clientX,
+        lastTime: event.timeStamp,
+        velocity: 0,
+        moved: 0,
+        axis: '',
+        dx: 0,
+        row: row,
+        item: item,
+        underlay: row.querySelector('.student-inbox-swipe-underlay'),
+        icon: row.querySelector('.student-inbox-trash-icon'),
+        id: item.getAttribute('data-notif-id'),
+        frame: 0
+      };
+    }
+    function moveSwipe(event) {
+      if (!swipe || event.pointerId !== swipe.pointerId) return;
+      var dx = event.clientX - swipe.startX;
+      var dy = event.clientY - swipe.startY;
+      swipe.moved = Math.max(swipe.moved, Math.hypot(dx, dy));
+      if (!swipe.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
+        swipe.axis = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y';
+        if (swipe.axis === 'x') {
+          swipe.row.classList.add('is-swiping');
+          swipe.item.style.willChange = 'transform';
+          if (document.activeElement === swipe.item) swipe.item.blur();
+          try {
+            swipe.row.setPointerCapture(event.pointerId);
+          } catch (error) {
+            console.error('Unable to capture notification swipe pointer.', error);
+          }
+        }
+      }
+      if (!swipe.axis) return;
+      event.stopPropagation();
+      if (swipe.axis === 'y') return;
+      event.preventDefault();
+      var elapsed = event.timeStamp - swipe.lastTime;
+      if (elapsed > 0) swipe.velocity = (event.clientX - swipe.lastX) / elapsed;
+      swipe.lastX = event.clientX;
+      swipe.lastTime = event.timeStamp;
+      if (swipe.frame) window.cancelAnimationFrame(swipe.frame);
+      var state = swipe;
+      swipe.frame = window.requestAnimationFrame(function () {
+        state.frame = 0;
+        paintSwipe(state, dx);
+      });
+    }
+    function endSwipe(event, cancelled) {
+      if (!swipe || event.pointerId !== swipe.pointerId) return;
+      var state = swipe;
+      swipe = null;
+      if (state.axis) event.stopPropagation();
+      if (state.frame) window.cancelAnimationFrame(state.frame);
+      state.moved = Math.max(state.moved, Math.hypot(event.clientX - state.startX, event.clientY - state.startY));
+      if (state.axis === 'x' && !cancelled) paintSwipe(state, event.clientX - state.startX);
+      if (!cancelled && state.moved > 6) {
+        var suppressedClick = { row: state.row, x: event.clientX, y: event.clientY };
+        suppressSwipeClick = suppressedClick;
+        window.setTimeout(function () {
+          if (suppressSwipeClick === suppressedClick) suppressSwipeClick = null;
+        }, 400);
+      }
+      if (state.axis === 'x' && !cancelled) {
+        var width = state.row.getBoundingClientRect().width || 1;
+        var travel = Math.max(0, -state.dx);
+        var armed = travel >= Math.min(width * 0.4, 160);
+        var flicked = state.velocity < -0.6 && travel >= 96;
+        state.item.style.willChange = '';
+        if (armed || flicked) {
+          deleteNotification(state.id, state.row);
+          return;
+        }
+      }
+      springBack(state);
+    }
+    function focusDeleteButton(event) {
+      var button = event.target.closest('.student-inbox-delete-button');
+      if (button) button.closest('.student-inbox-row').classList.add('is-delete-focused');
+    }
+    function blurDeleteButton(event) {
+      var button = event.target.closest('.student-inbox-delete-button');
+      if (!button) return;
+      var row = button.closest('.student-inbox-row');
+      window.setTimeout(function () {
+        if (row && !button.matches(':focus')) row.classList.remove('is-delete-focused');
+      }, 0);
+    }
+    if (moreBtn && moreMenu) {
+      moreBtn.addEventListener('click', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        setMoreOpen(moreMenu.hidden);
+      });
+      document.addEventListener('click', function (event) {
+        if (moreMenu.hidden) return;
+        if (moreMenu.contains(event.target) || moreBtn.contains(event.target)) return;
+        setMoreOpen(false);
+      });
     }
     if (clearEl) {
       clearEl.addEventListener('click', function () {
+        setMoreOpen(false);
         if (!inbox || !inbox.messages || !inbox.messages.length) return;
-        if (!window.confirm('Effacer tous les messages ?')) return;
+        if (!window.confirm('Effacer toutes les notifications ?')) return;
+        flushPendingDelete();
         clearNotes();
       });
     }
+    if (markAllEl) {
+      markAllEl.addEventListener('click', function () {
+        if (!inbox || !inbox.unread) return;
+        markAllRead();
+      });
+    }
     if (listEl) {
-      var drag = null;
-      var errorEl = document.getElementById('studentInboxError');
-      var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function showInboxError(message) {
-        if (!errorEl) return;
-        errorEl.hidden = !message;
-        errorEl.textContent = message || '';
-      }
-      function dragPoint(event) {
-        if (event.touches && event.touches[0]) return event.touches[0];
-        if (event.changedTouches && event.changedTouches[0]) return event.changedTouches[0];
-        return event;
-      }
-      function restoreRow(row) {
-        var face = row.querySelector('.student-inbox-item');
-        var action = row.querySelector('.student-inbox-delete');
-        row.classList.remove('is-dragging', 'is-armed', 'is-leaving');
-        row.style.height = '';
-        row.style.marginBottom = '';
-        row.style.transition = '';
-        row.style.transform = '';
-        row.style.opacity = '';
-        if (face) {
-          face.dataset.swiped = '';
-          face.style.transform = '';
-          face.style.opacity = '';
-          face.style.transition = '';
-        }
-        if (action) {
-          action.style.opacity = '';
-          action.style.width = '';
-          action.style.transform = '';
-          action.style.transition = '';
-        }
-        swiping = false;
-        if (listEl && !listEl.querySelector('.student-inbox-row.is-leaving')) {
-          listEl.style.overflow = '';
-          var menu = listEl.closest('.student-inbox-menu');
-          if (menu) menu.style.overflow = '';
-        }
-      }
-      function finishRemoval(row) {
-        var id = row.getAttribute('data-notif-id');
-        if (inbox && inbox.messages) {
-          inbox.messages = inbox.messages.filter(function (note) { return String(note.id) !== String(id); });
-          inbox.unread = inbox.messages.filter(function (note) { return Number(note.is_read) !== 1; }).length;
-          setBadge(inbox.unread);
-        }
-        row.remove();
-        if (!listEl.querySelector('.student-inbox-row')) {
-          listEl.innerHTML = '<p class="student-inbox-empty">No notifications yet</p>';
-          setClearVisible(false);
-        }
-        swiping = false;
-        if (!listEl.querySelector('.student-inbox-row.is-leaving')) {
-          listEl.style.overflow = '';
-          var menu = listEl.closest('.student-inbox-menu');
-          if (menu) menu.style.overflow = '';
-        }
-      }
-      function commitDelete(row, fromX) {
-        if (!row || row.dataset.deleting === '1') return;
-        var id = row.getAttribute('data-notif-id');
-        var face = row.querySelector('.student-inbox-item');
-        var action = row.querySelector('.student-inbox-delete');
-        var from = typeof fromX === 'number' ? fromX : 0;
-        row.dataset.deleting = '1';
-        if (face) face.dataset.swiped = '1';
-        swiping = true;
-        showInboxError('');
-        function afterMotion() {
-          return deleteNote(id).then(function (ok) {
-            row.dataset.deleting = '';
-            if (ok) {
-              finishRemoval(row);
-              return;
-            }
-            restoreRow(row);
-            showInboxError('Impossible de supprimer ce message. Réessayez.');
-          });
-        }
-        if (reduceMotion) {
-          afterMotion();
-          return;
-        }
-        var height = row.getBoundingClientRect().height;
-        var offLeft = -(row.getBoundingClientRect().right + 32);
-        row.classList.add('is-leaving', 'is-armed');
-        row.classList.remove('is-dragging');
-        row.style.overflow = 'visible';
-        row.style.zIndex = '4';
-        listEl.style.overflow = 'visible';
-        var menu = listEl.closest('.student-inbox-menu');
-        if (menu) menu.style.overflow = 'visible';
-        if (face) {
-          face.style.transition = 'none';
-          face.style.transform = 'translate3d(' + from + 'px,0,0)';
-          face.style.opacity = '1';
-        }
-        if (action) {
-          action.style.transition = 'none';
-          action.style.opacity = '1';
-        }
-        window.requestAnimationFrame(function () {
-          var travel = 'transform .52s cubic-bezier(.4,0,.15,1), opacity .52s linear';
-          if (face) {
-            face.style.transition = travel;
-            face.style.transform = 'translate3d(' + offLeft + 'px,0,0) scale(.96)';
-            face.style.opacity = '0';
-          }
-          if (action) {
-            action.style.transition = travel;
-            action.style.transform = 'translate3d(' + offLeft + 'px,0,0)';
-            action.style.opacity = '0';
-          }
-        });
-        window.setTimeout(function () {
-          if (!row.isConnected) return;
-          row.style.height = height + 'px';
-          row.style.transition = 'height .28s ease, margin-bottom .28s ease';
-          window.requestAnimationFrame(function () {
-            row.style.height = '0px';
-            row.style.marginBottom = '0px';
-          });
-          window.setTimeout(afterMotion, 280);
-        }, 520);
-      }
-      function dragStart(event) {
-        if (drag || event.target.closest('[data-notif-delete]')) return;
-        if (event.type === 'mousedown' && event.button !== 0) return;
-        var face = event.target.closest('.student-inbox-item');
-        var row = face && face.closest('.student-inbox-row');
-        if (!face || !row || row.dataset.deleting === '1') return;
-        var point = dragPoint(event);
-        drag = {
-          face: face,
-          row: row,
-          action: row.querySelector('.student-inbox-delete'),
-          id: row.getAttribute('data-notif-id'),
-          x: point.clientX,
-          y: point.clientY,
-          dx: 0,
-          axis: '',
-          lastX: point.clientX,
-          lastT: performance.now(),
-          velocity: 0
-        };
-      }
-      function dragMove(event) {
-        if (!drag) return;
-        var point = dragPoint(event);
-        var nextX = point.clientX - drag.x;
-        var nextY = point.clientY - drag.y;
-        var now = performance.now();
-        var dt = Math.max(16, now - drag.lastT);
-        drag.velocity = (point.clientX - drag.lastX) / dt;
-        drag.lastX = point.clientX;
-        drag.lastT = now;
-        if (!drag.axis) {
-          if (Math.abs(nextX) < 8 && Math.abs(nextY) < 8) return;
-          drag.axis = Math.abs(nextX) > Math.abs(nextY) + 4 ? 'x' : 'y';
-          if (drag.axis === 'y') {
-            drag = null;
-            return;
-          }
-          drag.row.classList.add('is-dragging');
-          drag.face.style.transition = 'none';
-          if (drag.action) drag.action.style.transition = 'none';
-          swiping = true;
-        }
-        if (event.cancelable) event.preventDefault();
-        var width = drag.row.clientWidth || 1;
-        drag.dx = Math.max(-width, Math.min(0, nextX));
-        drag.face.style.transform = 'translate3d(' + drag.dx + 'px,0,0)';
-        if (drag.action) drag.action.style.width = Math.abs(drag.dx) + 'px';
-        drag.row.classList.toggle('is-armed', drag.dx <= -width * 0.9);
-      }
-      function dragEnd() {
-        if (!drag) return;
-        var face = drag.face;
-        var row = drag.row;
-        var action = drag.action;
-        var dx = drag.dx;
-        var velocity = drag.velocity;
-        var width = row.clientWidth || 1;
-        var moved = drag.axis === 'x';
-        var commit = moved && dx <= -width * 0.9;
-        drag = null;
-        row.classList.remove('is-dragging');
-        if (!moved) {
-          swiping = false;
-          return;
-        }
-        face.dataset.swiped = '1';
-        if (commit) {
-          commitDelete(row, dx);
-          return;
-        }
-        face.style.transition = '';
-        face.style.transform = 'translate3d(0,0,0)';
-        if (action) {
-          action.style.transition = '';
-          action.style.width = '0px';
-        }
-        row.classList.remove('is-armed');
-        window.setTimeout(function () {
-          if (row.dataset.deleting === '1') return;
-          face.dataset.swiped = '';
-          face.style.transform = '';
-          swiping = false;
-        }, 480);
-      }
-      listEl.addEventListener('touchstart', dragStart, { passive: true });
-      listEl.addEventListener('touchmove', dragMove, { passive: false });
-      listEl.addEventListener('touchend', dragEnd);
-      listEl.addEventListener('touchcancel', dragEnd);
-      listEl.addEventListener('mousedown', function (event) {
-        dragStart(event);
-        if (!drag) return;
-        function moving(ev) { dragMove(ev); }
-        function ending() {
-          window.removeEventListener('mousemove', moving);
-          window.removeEventListener('mouseup', ending);
-          dragEnd();
-        }
-        window.addEventListener('mousemove', moving);
-        window.addEventListener('mouseup', ending);
+      listEl.addEventListener('pointerdown', beginSwipe);
+      listEl.addEventListener('pointermove', moveSwipe);
+      listEl.addEventListener('pointerup', function (event) { endSwipe(event, false); });
+      listEl.addEventListener('pointercancel', function (event) { endSwipe(event, true); });
+      listEl.addEventListener('focusin', focusDeleteButton);
+      listEl.addEventListener('focusout', blurDeleteButton);
+      listEl.addEventListener('click', function (event) {
+        if (!suppressSwipeClick) return;
+        var row = event.target.closest('.student-inbox-row');
+        if (row !== suppressSwipeClick.row || event.detail === 0 ||
+            Math.abs(event.clientX - suppressSwipeClick.x) > 24 ||
+            Math.abs(event.clientY - suppressSwipeClick.y) > 24) return;
+        suppressSwipeClick = null;
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+      }, true);
+      listEl.addEventListener('keydown', function (event) {
+        var item = event.target.closest('.student-inbox-item[data-notif-id]');
+        if (!item || (event.key !== 'Delete' && event.key !== 'Backspace')) return;
+        event.preventDefault();
+        deleteNotification(item.getAttribute('data-notif-id'), item.closest('.student-inbox-row'));
       });
       listEl.addEventListener('click', function (event) {
-        var remove = event.target.closest('[data-notif-delete]');
-        if (remove) {
+        var deleteButton = event.target.closest('.student-inbox-delete-button[data-delete-notif-id]');
+        if (deleteButton) {
           event.preventDefault();
           event.stopPropagation();
-          commitDelete(remove.closest('.student-inbox-row'));
+          deleteNotification(deleteButton.getAttribute('data-delete-notif-id'), deleteButton.closest('.student-inbox-row'));
           return;
         }
         var item = event.target.closest('.student-inbox-item[data-notif-id]');
-        if (!item || item.dataset.swiped === '1') return;
+        if (!item) return;
         var id = item.getAttribute('data-notif-id');
         var link = item.getAttribute('data-notif-link') || '';
         if (COURSE_LINK.test(link)) {
           followCourseLink(id, link);
           return;
         }
+        if (/panel=groupe|panel=psy|panel=reclamation|panel=cours/.test(link)) {
+          var note = findMessage(id);
+          var wasUnread = note && Number(note.is_read) !== 1;
+          closeInbox(function () {
+            var panelName = (link.match(/panel=([a-z_]+)/) || [])[1];
+            if (panelName) openPanel(panelName);
+            markReadLocal(id);
+            if (wasUnread) markRead(id);
+          });
+          return;
+        }
         openMessage(id);
       });
-      listEl.addEventListener('focusin', function (event) {
-        var remove = event.target.closest('[data-notif-delete]');
-        if (!remove) return;
-        var row = remove.closest('.student-inbox-row');
-        var face = row && row.querySelector('.student-inbox-item');
-        if (!face || row.dataset.deleting === '1') return;
-        face.style.transform = 'translate3d(-8.5rem,0,0)';
-        remove.style.opacity = '1';
-      });
-      listEl.addEventListener('focusout', function (event) {
-        var remove = event.target.closest('[data-notif-delete]');
-        if (!remove) return;
-        var row = remove.closest('.student-inbox-row');
-        if (!row || row.classList.contains('is-dragging') || row.dataset.deleting === '1') return;
-        window.setTimeout(function () {
-          if (row.contains(document.activeElement)) return;
-          restoreRow(row);
-        }, 40);
-      });
     }
+    window.addEventListener('student-inbox:open', refreshRelativeTimes);
     function tick() {
       fetch('etudiant_inbox.php', { credentials: 'same-origin', cache: 'no-store' })
         .then(function (response) { return response.ok ? response.json() : null; })
@@ -2189,10 +2603,11 @@ if (!empty($explorerFragment)) {
     }
     rememberIds(inbox.messages);
     setBadge(inbox.unread);
+    renderList((inbox && inbox.messages) || []);
     setInterval(tick, 2000);
   })();
   </script>
-<script type="module" src="assets/success-lottie.js?v=6"></script>
+<script type="module" src="assets/success-lottie.js?v=7"></script>
   <script src="assets/espace-etudiant-lw.js?v=1" defer></script>
 </body>
 </html>

@@ -174,6 +174,6 @@ if ((int) ($_GET['piece'] ?? 0) <= 0) {
 <script src="assets/lenis.min.js?v=1" defer></script>
 <script src="assets/lenis-init.js?v=1" defer></script>
 <script src="assets/motion.js?v=3" defer></script>
-<script type="module" src="assets/success-lottie.js?v=6"></script>
+<script type="module" src="assets/success-lottie.js?v=7"></script>
 </body>
 </html>

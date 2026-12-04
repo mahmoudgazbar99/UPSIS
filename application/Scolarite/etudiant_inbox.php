@@ -38,6 +38,8 @@ try {
             student_notification_delete($pdo, $studentId, $notificationId);
         } elseif ($action === 'clear') {
             student_notifications_delete_all($pdo, $studentId);
+        } elseif ($action === 'mark_all') {
+            student_notifications_mark_all_read($pdo, $studentId);
         } else {
             student_notification_mark_read($pdo, $studentId, $notificationId);
         }

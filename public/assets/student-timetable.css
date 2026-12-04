@@ -1,0 +1,1039 @@
+.student-timetable {
+  --tt-ink: var(--ink, #ecfdf5);
+  --tt-muted: var(--muted, #a9b8b0);
+  --tt-line: var(--line, rgba(255, 255, 255, 0.16));
+  --tt-surface: var(--surface, #12171f);
+  --tt-surface-2: var(--surface-2, #1a212b);
+  --tt-accent: var(--accent, #34d399);
+  --tt-focus: var(--accent-hover, #6ee7b7);
+  color: var(--tt-ink);
+}
+
+.student-timetable [hidden] {
+  display: none !important;
+}
+
+.student-timetable-status:empty {
+  display: none;
+}
+
+.student-timetable-status,
+.student-timetable-error {
+  margin: 0 0 0.8rem;
+  color: var(--tt-muted);
+  font-size: 0.92rem;
+}
+
+.student-timetable-status.is-error,
+.student-timetable-error {
+  color: #ffb7a9;
+}
+
+.student-timetable-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.6rem;
+}
+
+.student-timetable-empty {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  margin: 0.3rem 0 1.2rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--tt-line);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--tt-surface) 94%, var(--tt-accent));
+}
+
+.student-timetable-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.8rem;
+  color: var(--tt-accent);
+  background: color-mix(in srgb, var(--tt-accent) 12%, var(--tt-surface));
+  font-size: 1.35rem;
+}
+
+.student-timetable-empty h2,
+.student-timetable-heading h2,
+.student-timetable-dialog h2 {
+  margin: 0;
+  color: var(--tt-ink);
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(1.3rem, 4vw, 1.75rem);
+  font-weight: 560;
+  line-height: 1.2;
+}
+
+.student-timetable-empty p {
+  margin: 0.35rem 0 0;
+  color: var(--tt-muted);
+  line-height: 1.5;
+}
+
+.student-timetable-start-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 0.65rem;
+}
+
+.student-timetable button {
+  font: inherit;
+}
+
+.student-timetable-primary,
+.student-timetable-secondary,
+.student-timetable-danger {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 0.7rem;
+  font-size: 0.93rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.student-timetable-primary {
+  color: var(--accent-ink, #022c22);
+  background: var(--tt-accent);
+}
+
+.student-timetable-primary:hover {
+  background: var(--tt-focus);
+}
+
+.student-timetable-secondary {
+  color: var(--tt-ink);
+  border-color: var(--tt-line);
+  background: var(--tt-surface-2);
+}
+
+.student-timetable-secondary:hover {
+  border-color: var(--tt-accent);
+}
+
+.student-timetable-danger {
+  color: #ffd2ca;
+  border-color: color-mix(in srgb, #f08472 40%, var(--tt-line));
+  background: color-mix(in srgb, #a74132 15%, var(--tt-surface));
+}
+
+.student-timetable-danger:hover {
+  border-color: #ef8a78;
+  background: color-mix(in srgb, #a74132 28%, var(--tt-surface));
+}
+
+.student-timetable button:focus-visible,
+.student-timetable summary:focus-visible,
+.student-timetable a:focus-visible,
+.student-timetable input:focus-visible,
+.student-timetable select:focus-visible {
+  outline: 3px solid var(--tt-focus);
+  outline-offset: 3px;
+}
+
+.student-timetable-start-actions > button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 76px;
+}
+
+.student-timetable-start-actions > button > i {
+  flex: 0 0 auto;
+  font-size: 1.2rem;
+}
+
+.student-timetable-start-actions strong,
+.student-timetable-start-actions small {
+  display: block;
+}
+
+.student-timetable-start-actions small {
+  margin-top: 0.25rem;
+  color: inherit;
+  font-size: 0.79rem;
+  font-weight: 400;
+  opacity: 0.82;
+}
+
+.student-timetable-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.2rem 0 0.75rem;
+}
+
+.student-timetable-eyebrow {
+  margin: 0 0 0.25rem;
+  color: var(--tt-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.student-timetable-meta {
+  min-height: 1.2em;
+  margin: 0.35rem 0 0;
+  color: var(--tt-muted);
+  font-size: 0.86rem;
+}
+
+.student-timetable-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.student-timetable-add {
+  white-space: nowrap;
+}
+
+.student-timetable-menu {
+  position: relative;
+}
+
+.student-timetable-menu > summary,
+.student-timetable-icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--tt-line);
+  border-radius: 0.7rem;
+  color: var(--tt-ink);
+  background: var(--tt-surface-2);
+  font-size: 1.15rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.student-timetable-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.student-timetable-menu-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  display: grid;
+  width: min(17rem, calc(100vw - 3.5rem));
+  padding: 0.35rem;
+  border: 1px solid var(--tt-line);
+  border-radius: 0.85rem;
+  background: var(--tt-surface);
+  box-shadow: var(--shadow, 0 12px 32px rgba(0, 0, 0, 0.28));
+}
+
+.student-timetable-menu-popover button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 0.55rem;
+  color: var(--tt-ink);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.student-timetable-menu-popover button:hover {
+  background: var(--tt-surface-2);
+}
+
+.student-timetable-menu-popover .is-danger {
+  color: #ffb7a9;
+}
+
+.student-timetable-tip {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.7rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--tt-accent) 30%, var(--tt-line));
+  border-radius: 0.7rem;
+  color: var(--tt-ink);
+  background: color-mix(in srgb, var(--tt-accent) 8%, var(--tt-surface));
+  font-size: 0.85rem;
+}
+
+.student-timetable-tip > i {
+  color: var(--tt-accent);
+}
+
+.student-timetable-tip > span {
+  flex: 1;
+}
+
+.student-timetable-tip button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 0.5rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.student-timetable-save-state {
+  min-height: 1.2em;
+  margin: 0.4rem 0;
+  color: var(--tt-muted);
+  font-size: 0.75rem;
+  text-align: right;
+}
+
+.student-timetable-save-state.is-error {
+  color: #ffb7a9;
+}
+
+.student-timetable-warning {
+  margin: 0.55rem 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid color-mix(in srgb, #d6ac68 45%, var(--tt-line));
+  border-radius: 0.7rem;
+  color: var(--tt-ink);
+  background: color-mix(in srgb, #d6ac68 9%, var(--tt-surface));
+  font-size: 0.85rem;
+}
+
+.student-timetable-warning strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.student-timetable-warning ul {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+
+.student-timetable-import {
+  margin: 0.8rem 0;
+  padding: 0.9rem;
+  border: 1px solid var(--tt-line);
+  border-radius: 0.9rem;
+  background: var(--tt-surface);
+}
+
+.student-timetable-import-heading,
+.student-timetable-import-footer,
+.student-timetable-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.student-timetable-import-heading h3 {
+  margin: 0;
+  color: var(--tt-ink);
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 560;
+}
+
+.student-timetable-import-heading p {
+  margin: 0.3rem 0 0;
+  color: var(--tt-muted);
+  font-size: 0.86rem;
+}
+
+.student-timetable-import-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+  margin: 0.85rem 0;
+}
+
+.student-timetable-import-options label,
+.student-timetable-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  color: var(--tt-ink);
+  font-size: 0.85rem;
+}
+
+.student-timetable-import-list {
+  display: grid;
+  gap: 0.75rem;
+  max-height: min(42vh, 23rem);
+  margin: 0.75rem 0;
+  overflow: auto;
+}
+
+.student-timetable-import-day h4 {
+  margin: 0 0 0.3rem;
+  color: var(--tt-accent);
+  font-size: 0.83rem;
+}
+
+.student-timetable-import-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--tt-line);
+  font-size: 0.84rem;
+}
+
+.student-timetable-import-row input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.12rem;
+  accent-color: var(--tt-accent);
+}
+
+.student-timetable-import-row span {
+  flex: 1;
+  min-width: 0;
+}
+
+.student-timetable-import-row strong,
+.student-timetable-import-row small {
+  display: block;
+}
+
+.student-timetable-import-row small {
+  margin-top: 0.2rem;
+  color: var(--tt-muted);
+}
+
+.student-timetable-import-flag {
+  flex: 0 0 auto !important;
+  color: #e6c27f;
+  font-size: 0.75rem;
+}
+
+.student-timetable-import-footer {
+  justify-content: flex-end;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--tt-line);
+}
+
+.student-timetable-grid-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--tt-line);
+  border-radius: 0.75rem;
+  background: var(--tt-surface);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-color: var(--line-strong, #334155) transparent;
+}
+
+.student-timetable-grid-wrap:focus-visible {
+  outline: 3px solid var(--tt-focus);
+  outline-offset: 3px;
+}
+
+.student-timetable-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  color: var(--tt-ink);
+}
+
+.student-timetable-table th,
+.student-timetable-table td {
+  padding: 0;
+  border-right: 1px solid var(--tt-line);
+  border-bottom: 1px solid var(--tt-line);
+  vertical-align: top;
+}
+
+.student-timetable-table thead th {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  min-width: 112px;
+  height: 52px;
+  padding: 0.55rem 0.4rem;
+  color: var(--tt-muted);
+  background: var(--tt-surface-2);
+  font-size: 0.77rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.student-timetable-table thead th:first-child {
+  left: 0;
+  z-index: 5;
+  width: 56px;
+  min-width: 56px;
+  background: var(--tt-surface-2);
+}
+
+.student-timetable-table thead th[data-current-slot] {
+  color: var(--tt-accent);
+  box-shadow: inset 0 -2px 0 var(--tt-accent);
+}
+
+.student-timetable-table .student-timetable-day {
+  position: sticky;
+  z-index: 2;
+  left: 0;
+  width: 56px;
+  min-width: 56px;
+  padding: 0.55rem 0.2rem;
+  color: var(--tt-muted);
+  background: var(--tt-surface-2);
+  font-size: 0.73rem;
+  font-weight: 600;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.student-timetable-table .student-timetable-day[data-is-today] {
+  color: var(--tt-accent);
+  box-shadow: inset 3px 0 0 var(--tt-accent);
+}
+
+.student-timetable-day-long {
+  display: none;
+}
+
+.student-timetable-table td {
+  min-width: 112px;
+  height: 84px;
+  background: var(--tt-surface);
+}
+
+.student-timetable-table td[data-current-slot] {
+  background: color-mix(in srgb, var(--tt-accent) 4%, var(--tt-surface));
+}
+
+.student-timetable-cell,
+.student-timetable-session {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 83px;
+  height: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0.35rem;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+}
+
+.student-timetable-cell {
+  color: var(--tt-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.student-timetable-cell > i {
+  align-self: center;
+  margin: auto;
+  opacity: 0;
+  color: var(--tt-accent);
+}
+
+.student-timetable-cell:focus-visible > i {
+  opacity: 0.9;
+}
+
+.student-timetable-session {
+  gap: 0.22rem;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--session-color, #34d399) 36%, transparent);
+  border-radius: 0.55rem;
+  color: color-mix(in srgb, var(--session-color, #34d399) 74%, var(--tt-ink));
+  background: color-mix(in srgb, var(--session-color, #34d399) 18%, var(--tt-surface));
+  cursor: pointer;
+}
+
+.student-timetable-session.is-saved {
+  animation: timetable-session-pulse 620ms ease-out both;
+}
+
+.student-timetable-session strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.student-timetable-session small {
+  overflow: hidden;
+  color: var(--tt-muted);
+  font-size: 0.69rem;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.student-timetable-session .student-timetable-session-type {
+  align-self: flex-start;
+  padding: 0.1rem 0.32rem;
+  border-radius: 0.3rem;
+  color: var(--tt-ink);
+  background: color-mix(in srgb, var(--session-color, #34d399) 25%, var(--tt-surface));
+  font-size: 0.63rem;
+  font-weight: 600;
+}
+
+.student-timetable-session.is-overlap {
+  outline: 1px dashed color-mix(in srgb, var(--session-color, #34d399) 68%, var(--tt-line));
+  outline-offset: -3px;
+}
+
+.student-timetable-key {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.5rem 0 0;
+  color: var(--tt-muted);
+  font-size: 0.75rem;
+}
+
+.student-timetable-key span {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--tt-accent);
+}
+
+.student-timetable-dialog {
+  width: min(34rem, calc(100vw - 1.25rem));
+  max-width: none;
+  max-height: min(90dvh, 48rem);
+  padding: 1.1rem;
+  overflow: auto;
+  border: 1px solid var(--tt-line);
+  border-radius: 1rem;
+  color: var(--tt-ink);
+  background: var(--tt-surface);
+  box-shadow: var(--shadow, 0 18px 56px rgba(0, 0, 0, 0.4));
+}
+
+.student-timetable-dialog::backdrop {
+  background: rgba(3, 8, 12, 0.68);
+}
+
+.student-timetable-dialog-head {
+  align-items: flex-start;
+  margin-bottom: 0.8rem;
+}
+
+.student-timetable-detail-meta,
+.student-timetable-detail-place,
+.student-timetable-detail-teacher,
+.student-timetable-field-hint {
+  margin: 0.35rem 0;
+  color: var(--tt-muted);
+  line-height: 1.5;
+}
+
+.student-timetable-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.student-timetable-field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0.8rem 0;
+  color: var(--tt-ink);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.student-timetable-field input,
+.student-timetable-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--tt-line);
+  border-radius: 0.6rem;
+  color: var(--tt-ink);
+  background: var(--tt-surface-2);
+  font: inherit;
+}
+
+.student-timetable-field input::placeholder {
+  color: var(--tt-muted);
+  opacity: 0.85;
+}
+
+.student-timetable-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.student-timetable-field-row > label:first-child:last-child {
+  grid-column: 1 / -1;
+}
+
+.student-timetable-field-row label {
+  margin: 0.45rem 0;
+}
+
+.student-timetable-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.student-timetable-choice legend {
+  width: 100%;
+  margin-bottom: 0.35rem;
+  color: var(--tt-ink);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+
+.student-timetable-choice label {
+  position: relative;
+  cursor: pointer;
+}
+
+.student-timetable-choice input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.student-timetable-choice span {
+  display: grid;
+  min-width: 54px;
+  min-height: 42px;
+  place-items: center;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--tt-line);
+  border-radius: 0.6rem;
+  color: var(--tt-muted);
+  background: var(--tt-surface-2);
+  font-size: 0.84rem;
+}
+
+.student-timetable-choice input:checked + span {
+  border-color: var(--tt-accent);
+  color: var(--tt-ink);
+  background: color-mix(in srgb, var(--tt-accent) 11%, var(--tt-surface));
+}
+
+.student-timetable-choice input:focus-visible + span {
+  outline: 3px solid var(--tt-focus);
+  outline-offset: 2px;
+}
+
+.student-timetable-check {
+  margin: 0.15rem 0;
+}
+
+.student-timetable-check input,
+.student-timetable-import-options input,
+.student-timetable-import-row input {
+  accent-color: var(--tt-accent);
+}
+
+.student-timetable-advanced {
+  margin-top: 0.7rem;
+  border-top: 1px solid var(--tt-line);
+}
+
+.student-timetable-advanced summary {
+  min-height: 44px;
+  padding: 0.65rem 0;
+  color: var(--tt-muted);
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.student-timetable-form-error {
+  margin: 0 0 0.65rem;
+  color: #ffb7a9;
+  font-size: 0.87rem;
+}
+
+.student-timetable-snackbar {
+  position: sticky;
+  z-index: 9;
+  bottom: max(0.65rem, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: fit-content;
+  max-width: min(100%, 28rem);
+  margin: 0.75rem auto 0;
+  padding: 0.45rem 0.55rem 0.45rem 0.85rem;
+  border: 1px solid var(--tt-line);
+  border-radius: 0.75rem;
+  color: var(--tt-ink);
+  background: var(--tt-surface-2);
+  box-shadow: var(--shadow, 0 8px 26px rgba(0, 0, 0, 0.3));
+  font-size: 0.84rem;
+}
+
+.student-timetable-snackbar button {
+  min-width: 64px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 0.5rem;
+  color: var(--tt-accent);
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.student-timetable-published {
+  margin-top: 1.1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--tt-line, rgba(255, 255, 255, 0.16));
+  border-radius: 0.8rem;
+  color: var(--tt-ink, #ecfdf5);
+  background: var(--tt-surface, #12171f);
+}
+
+.student-timetable-published > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--tt-ink, #ecfdf5);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@keyframes timetable-session-pulse {
+  0%, 100% { outline: 0 solid transparent; }
+  35% { outline: 3px solid var(--session-color, #34d399); outline-offset: 2px; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .student-timetable-cell:hover > i {
+    opacity: 0.55;
+  }
+}
+
+@media (max-width: 639px) {
+  .student-timetable-heading {
+    align-items: flex-start;
+  }
+
+  .student-timetable-actions {
+    gap: 0.35rem;
+  }
+
+  .student-timetable-add {
+    position: fixed;
+    z-index: 25;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    min-height: 52px;
+    padding-inline: 1rem;
+    border-radius: 999px;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.24);
+  }
+
+  .student-timetable-grid-wrap {
+    max-width: calc(100vw - 3.5rem);
+  }
+
+  .student-timetable-table {
+    min-width: max-content;
+  }
+
+  .student-timetable-table thead th:not(:first-child),
+  .student-timetable-table td {
+    min-width: 112px;
+  }
+
+  .student-timetable-empty {
+    gap: 0.75rem;
+  }
+
+  .student-timetable-start-actions > button {
+    min-height: 72px;
+  }
+
+  .student-timetable-import-footer {
+    position: sticky;
+    bottom: 0;
+    padding: 0.65rem 0 0;
+    background: var(--tt-surface);
+  }
+}
+
+@media (min-width: 640px) {
+  .student-timetable-empty {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .student-timetable-start-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .student-timetable-start-actions > button {
+    min-height: 92px;
+  }
+
+  .student-timetable-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .student-timetable-table thead th:first-child,
+  .student-timetable-table .student-timetable-day {
+    width: 92px;
+    min-width: 92px;
+  }
+
+  .student-timetable-day-short {
+    display: none;
+  }
+
+  .student-timetable-day-long {
+    display: inline;
+  }
+
+  .student-timetable-table thead th:not(:first-child),
+  .student-timetable-table td {
+    min-width: 0;
+  }
+
+  .student-timetable-table thead th {
+    font-size: 0.8rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 767px) {
+  .student-timetable-table thead th:not(:first-child) {
+    padding-inline: 0.15rem;
+    font-size: 0.68rem;
+    line-height: 1.15;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-timetable *,
+  .student-timetable *::before,
+  .student-timetable *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  body.student-timetable-print > * {
+    visibility: hidden !important;
+  }
+
+  body.student-timetable-print [data-sheet="emploi"],
+  body.student-timetable-print [data-sheet="emploi"] * {
+    visibility: visible !important;
+  }
+
+  body.student-timetable-print [data-sheet="emploi"] {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    color: #111 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  body.student-timetable-print [data-sheet="emploi"] > :not(h1):not(.student-timetable) {
+    display: none !important;
+  }
+
+  body.student-timetable-print .student-timetable {
+    width: 154% !important;
+    zoom: 0.65;
+  }
+
+  body.student-timetable-print .student-timetable > :not([data-schedule-editor]) {
+    display: none !important;
+  }
+
+  body.student-timetable-print .student-timetable-editor > :not(.student-timetable-heading):not(.student-timetable-grid-wrap) {
+    display: none !important;
+  }
+
+  body.student-timetable-print .student-timetable-heading,
+  body.student-timetable-print .student-timetable-heading h2 {
+    color: #111 !important;
+  }
+
+  body.student-timetable-print .student-timetable-actions,
+  body.student-timetable-print .student-timetable-menu {
+    display: none !important;
+  }
+
+  body.student-timetable-print .student-timetable-grid-wrap {
+    max-width: none !important;
+    overflow: visible !important;
+    border-color: #777 !important;
+    background: #fff !important;
+  }
+
+  body.student-timetable-print .student-timetable-table,
+  body.student-timetable-print .student-timetable-table td,
+  body.student-timetable-print .student-timetable-table th {
+    color: #111 !important;
+    background-color: #fff !important;
+    border-color: #999 !important;
+  }
+
+  body.student-timetable-print .student-timetable-table th,
+  body.student-timetable-print .student-timetable-table .student-timetable-day {
+    position: static !important;
+  }
+
+  body.student-timetable-print .student-timetable-session {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

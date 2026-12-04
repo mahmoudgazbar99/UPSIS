@@ -417,6 +417,231 @@ body.theme-clarity .macos-search-hit {
   box-shadow: none;
 }
 
+body.theme-clarity .macos-notify-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+}
+
+body.theme-clarity .macos-notify-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+body.theme-clarity .macos-notify-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5f57;
+  box-shadow: 0 0 0 1.5px var(--desk-bar, #1c1c1e);
+}
+
+body.theme-clarity .macos-notify-dot[hidden],
+body.theme-clarity .macos-notify-count[hidden],
+body.theme-clarity .macos-notify-item-badge[hidden] {
+  display: none !important;
+}
+
+body.theme-clarity .macos-notify-count {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #ff5f57;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+
+body.theme-clarity .macos-notify-btn.has-alerts .macos-notify-dot,
+body.theme-clarity .macos-notify-btn:has(.macos-notify-count:not([hidden])) .macos-notify-dot {
+  display: none !important;
+}
+
+body.theme-clarity .macos-notify-menu {
+  min-width: 17.5rem;
+  padding: 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(28, 28, 30, 0.92);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+body.theme-clarity.theme-light .macos-notify-menu {
+  border-color: rgba(0, 0, 0, 0.08);
+  background: rgba(246, 246, 248, 0.94);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12);
+}
+
+body.theme-clarity .macos-notify-heading .dropdown-item-text {
+  display: block;
+  padding: 0.45rem 0.65rem 0.25rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+body.theme-clarity.theme-light .macos-notify-heading .dropdown-item-text {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+body.theme-clarity .macos-notify-item {
+  display: flex !important;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.65rem !important;
+  border-radius: 8px;
+  color: var(--desk-bar-ink) !important;
+  white-space: normal;
+}
+
+body.theme-clarity .macos-notify-item:hover,
+body.theme-clarity .macos-notify-item:focus {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.theme-clarity.theme-light .macos-notify-item:hover,
+body.theme-clarity.theme-light .macos-notify-item:focus {
+  background: rgba(0, 0, 0, 0.05) !important;
+}
+
+body.theme-clarity .macos-notify-item-copy {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+body.theme-clarity .macos-notify-item-copy strong {
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+body.theme-clarity .macos-notify-item-copy small {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+body.theme-clarity.theme-light .macos-notify-item-copy small {
+  color: rgba(0, 0, 0, 0.5);
+}
+
+body.theme-clarity .macos-notify-item-badge {
+  flex: 0 0 auto;
+  min-width: 1.25rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 999px;
+  background: #ff5f57;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+body.theme-clarity .macos-notify-toasts {
+  position: fixed;
+  top: calc(40px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  z-index: 80;
+  display: grid;
+  gap: 8px;
+  width: min(22rem, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+body.theme-clarity .macos-notify-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  background: rgba(36, 36, 38, 0.92);
+  color: #f5f5f7;
+  text-align: left;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+body.theme-clarity.theme-light .macos-notify-toast {
+  border-color: rgba(0, 0, 0, 0.08);
+  background: rgba(255, 255, 255, 0.94);
+  color: #1d1d1f;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12);
+}
+
+body.theme-clarity .macos-notify-toast.is-in {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+body.theme-clarity .macos-notify-toast.is-out {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+}
+
+body.theme-clarity .macos-notify-toast-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(10, 132, 255, 0.18);
+  color: #0a84ff;
+  flex: 0 0 auto;
+}
+
+body.theme-clarity .macos-notify-toast-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+body.theme-clarity .macos-notify-toast-copy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+body.theme-clarity .macos-notify-toast-copy strong {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+body.theme-clarity .macos-notify-toast-copy small {
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+body.theme-clarity.theme-light .macos-notify-toast-copy small {
+  color: rgba(0, 0, 0, 0.55);
+}
+
 body.theme-clarity .theme-style-select {
   max-width: 8.5rem;
   padding: 0 6px;

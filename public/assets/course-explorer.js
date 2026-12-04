@@ -680,9 +680,35 @@
 
   var navToken = 0;
   var navAbort = null;
+  var navSkeletonTimer = 0;
 
   function currentStudentExplorer() {
     return document.querySelector('[data-course-explorer][data-mode="student"]');
+  }
+
+  function clearStudentExplorerLoading(explorer) {
+    if (navSkeletonTimer) window.clearTimeout(navSkeletonTimer);
+    navSkeletonTimer = 0;
+    if (!explorer) return;
+    explorer.removeAttribute('aria-busy');
+    var skeleton = explorer.querySelector('[data-course-loading-skeleton]');
+    var status = explorer.querySelector('[data-course-loading-status]');
+    if (skeleton) skeleton.hidden = true;
+    if (status) status.textContent = '';
+  }
+
+  function showStudentExplorerLoading(explorer) {
+    if (!explorer) return;
+    explorer.setAttribute('aria-busy', 'true');
+    if (navSkeletonTimer) window.clearTimeout(navSkeletonTimer);
+    navSkeletonTimer = window.setTimeout(function () {
+      navSkeletonTimer = 0;
+      if (explorer.getAttribute('aria-busy') !== 'true') return;
+      var skeleton = explorer.querySelector('[data-course-loading-skeleton]');
+      var status = explorer.querySelector('[data-course-loading-status]');
+      if (skeleton) skeleton.hidden = false;
+      if (status) status.textContent = 'Chargement des cours…';
+    }, 140);
   }
 
   function isCourseNavHref(href) {
@@ -750,6 +776,7 @@
       window.location.assign(href);
       return;
     }
+    clearStudentExplorerLoading(current);
     current.replaceWith(next);
     next.classList.add('is-entering');
     init(next);
@@ -778,7 +805,7 @@
     var token = (navToken += 1);
     if (navAbort && typeof navAbort.abort === 'function') navAbort.abort();
     navAbort = typeof AbortController === 'function' ? new AbortController() : null;
-    current.setAttribute('aria-busy', 'true');
+    showStudentExplorerLoading(current);
     var request = {
       credentials: 'same-origin',
       cache: 'no-store',
@@ -797,11 +824,8 @@
       .catch(function (error) {
         if (error && error.name === 'AbortError') return;
         if (token !== navToken) return;
+        clearStudentExplorerLoading(currentStudentExplorer());
         if (opts.fallback !== false) window.location.assign(displayHref(href));
-        else {
-          var explorer = currentStudentExplorer();
-          if (explorer) explorer.removeAttribute('aria-busy');
-        }
       });
   }
 

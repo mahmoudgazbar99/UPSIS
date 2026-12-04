@@ -7,6 +7,108 @@
   display: none;
 }
 
+/* Inbox sheet portaled to body — keep outside the phone media query so it always paints. */
+.student-inbox-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  cursor: pointer;
+}
+
+.student-inbox-scrim[hidden] {
+  display: none !important;
+}
+
+.student-inbox-menu.is-phone-sheet {
+  position: fixed !important;
+  top: auto !important;
+  right: 0 !important;
+  left: 0 !important;
+  bottom: 0 !important;
+  z-index: 10060 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: auto !important;
+  max-width: none !important;
+  max-height: min(85dvh, 40rem) !important;
+  margin: 0 !important;
+  padding: 0.45rem 0 0 !important;
+  border-radius: 1.35rem 1.35rem 0 0 !important;
+  border-bottom: 0 !important;
+  transform: none !important;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  background: #16181f !important;
+  color: #f4f1ea !important;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.5) !important;
+}
+
+.student-inbox-menu.is-phone-sheet.is-closing {
+  transform: translate3d(0, 100%, 0) !important;
+  pointer-events: none;
+}
+
+.student-inbox-scrim {
+  transition: opacity 240ms ease-out;
+}
+
+.student-inbox-scrim.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.student-inbox-menu.is-phone-sheet[hidden] {
+  display: none !important;
+}
+
+.student-inbox-menu.is-phone-sheet .student-inbox-sheet-handle {
+  display: block;
+  flex: 0 0 auto;
+  width: 2.4rem;
+  height: 0.28rem;
+  margin: 0.2rem auto 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.student-inbox-menu.is-phone-sheet .student-inbox-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.is-student-inbox-open {
+  overflow: hidden;
+}
+
+html[data-theme="light"] .student-inbox-menu.is-phone-sheet {
+  background: #f3f1ec !important;
+  color: #1a191d !important;
+}
+
+html[data-theme="light"] .student-inbox-menu.is-phone-sheet .student-inbox-sheet-handle {
+  background: rgba(26, 25, 29, 0.22);
+}
+
+html[data-theme="light"] .student-inbox-scrim {
+  background: rgba(20, 18, 24, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-inbox-menu.is-phone-sheet,
+  .student-inbox-scrim {
+    transition: none !important;
+  }
+}
+
 .portal-stage,
 .portal-phone {
   display: contents;
@@ -66,7 +168,7 @@
   .portal-phone .student-space-bar {
     position: sticky;
     top: 0;
-    z-index: 40;
+    z-index: 50;
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
@@ -78,6 +180,7 @@
     border-radius: 0;
     background: rgba(16, 17, 20, 0.94);
     box-shadow: none;
+    overflow: visible;
   }
 
   .portal-phone .student-space-bar > div:not(.student-space-bar-actions) {
@@ -93,6 +196,14 @@
     width: auto;
     margin-left: auto;
     flex: 0 0 auto;
+    overflow: visible;
+    position: relative;
+    z-index: 2;
+  }
+
+  .portal-phone .student-inbox-toggle {
+    width: 44px;
+    height: 44px;
   }
 
   .portal-phone .student-space-bar > div > p,
@@ -100,10 +211,13 @@
     display: none;
   }
 
-  .portal-phone .student-inbox-empty,
   .portal-phone .student-inbox-title,
   .portal-phone .student-inbox-error {
     display: block;
+  }
+
+  .portal-phone .student-inbox-empty {
+    display: grid;
   }
 
   .portal-phone .student-space-bar > img {

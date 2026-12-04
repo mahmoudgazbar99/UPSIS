@@ -17,7 +17,7 @@ From `C:\xampp\htdocs\webapp`:
 docker compose up -d
 ```
 
-The site stays on http://127.0.0.1:8080 and http://192.168.100.95:8080. PostgreSQL listens only on 127.0.0.1:5433. MySQL remains available on port 3307 for rollback checks.
+The site stays on http://127.0.0.1:8080 and http://192.168.100.9:8080. PostgreSQL listens only on 127.0.0.1:5433. MySQL remains available on port 3307 for rollback checks.
 
 Repeat a data copy, without touching MySQL, with:
 

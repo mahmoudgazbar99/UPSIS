@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-lan_ip="${LAN_IP:-192.168.100.95}"
+lan_ip="${LAN_IP:-192.168.100.9}"
 
 mkdir -p /tls /ca /public
 

@@ -719,7 +719,7 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
         <link href="assets/motion.css?v=3" rel="stylesheet">
         <link href="assets/style.css?v=99" rel="stylesheet">
         <link href="assets/institut.css?v=4" rel="stylesheet">
-        <link href="assets/clarity.css?v=27" rel="stylesheet">
+        <link href="assets/clarity.css?v=28" rel="stylesheet">
         <link href="assets/skeleton.css?v=3" rel="stylesheet">
         <link href="assets/app-list-prompt.css?v=4" rel="stylesheet">
         <link href="assets/app-theme-wipe.css?v=2" rel="stylesheet">
@@ -790,15 +790,22 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
         </script>
         <?php if (!$embedded):
             $identity = logged_in() ? app_user_identity() : ['name' => '', 'role' => '', 'initials' => ''];
-            $notifyCount = 0;
+            $notifyPresence = 0;
+            $notifyStudents = 0;
+            $notifyElimination = 0;
             if (logged_in() && is_admin()) {
                 try {
-                    $notifyCount = attestation_pending_count(db());
-                    $notifyCount += (int) (presence_elimination_alerts(db())['counts']['total'] ?? 0);
+                    require_once app_path('support/student_portal.php');
+                    $notifyPresence = attestation_pending_count(db());
+                    $notifyStudents = student_portal_pending_count(db());
+                    $notifyElimination = (int) (presence_elimination_alerts(db())['counts']['total'] ?? 0);
                 } catch (Throwable $error) {
-                    $notifyCount = 0;
+                    $notifyPresence = 0;
+                    $notifyStudents = 0;
+                    $notifyElimination = 0;
                 }
             }
+            $notifyCount = $notifyPresence + $notifyStudents + $notifyElimination;
         ?>
         <nav class="navbar navbar-expand-md border-bottom sticky-top no-print app-chrome">
             <div class="container app-chrome-inner">
@@ -831,16 +838,43 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
                             </li>
                         <?php endif; ?>
                         <?php if (logged_in()): ?>
-                        <li class="nav-item macos-only-control">
+                        <li class="nav-item macos-only-control" data-staff-notify>
                             <div class="dropdown">
-                                <button class="macos-toolbar-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications" title="Notifications">
+                                <button class="macos-toolbar-btn macos-notify-btn<?= $notifyCount > 0 ? ' has-alerts' : '' ?>" type="button" data-bs-toggle="dropdown" data-staff-notify-toggle aria-expanded="false" aria-label="<?= $notifyCount > 0 ? ('Notifications, ' . (int) $notifyCount . ' alerte' . ($notifyCount > 1 ? 's' : '')) : 'Notifications' ?>" title="Notifications">
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
-                                    <?php if ($notifyCount > 0): ?><span class="macos-notify-dot" aria-hidden="true"></span><?php endif; ?>
+                                    <span class="macos-notify-dot" data-staff-notify-dot<?= $notifyCount > 0 ? '' : ' hidden' ?> aria-hidden="true"></span>
+                                    <span class="macos-notify-count" data-staff-notify-count<?= $notifyCount > 0 ? '' : ' hidden' ?>><?= $notifyCount > 99 ? '99+' : (int) $notifyCount ?></span>
                                 </button>
-                                <ul class="dropdown-menu dropdown-menu-end">
+                                <ul class="dropdown-menu dropdown-menu-end macos-notify-menu" data-staff-notify-menu>
                                     <?php if (is_admin()): ?>
-                                    <li><a class="dropdown-item" href="demandes_presence.php?embed=1" target="dashboard-content">Demandes de présence</a></li>
-                                    <li><a class="dropdown-item" href="alertes_elimination.php?embed=1" target="dashboard-content">Alertes d’élimination</a></li>
+                                    <li class="macos-notify-heading"><span class="dropdown-item-text">Centre de notifications</span></li>
+                                    <li>
+                                        <a class="dropdown-item macos-notify-item" href="demandes_presence.php?embed=1" target="dashboard-content" data-staff-notify-item="presence">
+                                            <span class="macos-notify-item-copy">
+                                                <strong>Demandes de présence</strong>
+                                                <small data-staff-notify-label="presence"><?= $notifyPresence > 0 ? ((int) $notifyPresence . ' en attente') : 'Aucune en attente' ?></small>
+                                            </span>
+                                            <span class="macos-notify-item-badge" data-staff-notify-badge="presence"<?= $notifyPresence > 0 ? '' : ' hidden' ?>><?= (int) $notifyPresence ?></span>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item macos-notify-item" href="demandes_etudiants.php?embed=1" target="dashboard-content" data-staff-notify-item="students">
+                                            <span class="macos-notify-item-copy">
+                                                <strong>Demandes étudiantes</strong>
+                                                <small data-staff-notify-label="students"><?= $notifyStudents > 0 ? ((int) $notifyStudents . ' en attente') : 'Aucune en attente' ?></small>
+                                            </span>
+                                            <span class="macos-notify-item-badge" data-staff-notify-badge="students"<?= $notifyStudents > 0 ? '' : ' hidden' ?>><?= (int) $notifyStudents ?></span>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item macos-notify-item" href="alertes_elimination.php?embed=1" target="dashboard-content" data-staff-notify-item="elimination">
+                                            <span class="macos-notify-item-copy">
+                                                <strong>Alertes d’élimination</strong>
+                                                <small data-staff-notify-label="elimination"><?= $notifyElimination > 0 ? ((int) $notifyElimination . ' alerte' . ($notifyElimination > 1 ? 's' : '')) : 'Aucune alerte' ?></small>
+                                            </span>
+                                            <span class="macos-notify-item-badge" data-staff-notify-badge="elimination"<?= $notifyElimination > 0 ? '' : ' hidden' ?>><?= (int) $notifyElimination ?></span>
+                                        </a>
+                                    </li>
                                     <?php else: ?>
                                     <li><span class="dropdown-item-text">Aucune notification</span></li>
                                     <?php endif; ?>
@@ -1006,10 +1040,13 @@ function page_foot(): void {
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
         <script src="assets/app-theme-wipe.js?v=7"></script>
         <script src="assets/app-list-prompt.js?v=4"></script>
-        <script type="module" src="assets/success-lottie.js?v=6"></script>
+        <script type="module" src="assets/success-lottie.js?v=7"></script>
         <script src="assets/lenis.min.js?v=1" defer></script>
         <script src="assets/lenis-init.js?v=1" defer></script>
         <script src="assets/motion.js?v=3" defer></script>
+        <?php if (logged_in() && is_admin()): ?>
+        <script src="assets/staff-notify.js?v=1" defer></script>
+        <?php endif; ?>
         <?php if (logged_in() && !is_admin() && !is_student()): ?>
         <script src="assets/account-session.js?v=2"></script>
         <?php endif; ?>
