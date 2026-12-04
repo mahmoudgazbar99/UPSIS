@@ -1,0 +1,175 @@
+/*
+ * Service desks sit on the existing theme surfaces.
+ * The soft lift and rounded cards follow Lightswind’s quiet card language
+ * without replacing the current skins.
+ */
+
+.service-desk-lead {
+  max-width: 42rem;
+  margin-bottom: 1.25rem;
+}
+
+.service-desk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 0.9rem;
+}
+
+a.service-desk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-height: 11.5rem;
+  padding: 1rem 1.05rem 0.9rem;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+a.service-desk-card strong {
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+a.service-desk-card p {
+  margin: 0;
+  color: var(--app-muted, var(--ux-text-secondary, #49454f));
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.service-desk-kicker,
+.service-desk-count {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.service-desk-count {
+  margin-top: auto;
+  align-self: flex-start;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-accent, var(--ux-primary, #6200ee)) 16%, transparent);
+}
+
+a.service-desk-card:hover {
+  transform: translateY(-3px);
+  color: inherit;
+}
+
+a.service-desk-card:focus-visible,
+.service-desk-form button:focus-visible,
+.service-situation-form button:focus-visible,
+.service-desk-back:focus-visible {
+  outline: 2px solid var(--app-accent, var(--ux-primary, #6200ee));
+  outline-offset: 3px;
+}
+
+.service-desk-layout {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.service-desk-form,
+.service-fiche {
+  padding: 1rem 1.05rem 1.05rem;
+}
+
+.service-desk-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.service-desk-form label,
+.service-situation-form {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.92rem;
+}
+
+.service-desk-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.service-fiche header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.service-fiche h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.service-situation {
+  flex: none;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-accent, var(--ux-primary, #6200ee)) 16%, transparent);
+  font-size: 0.78rem;
+}
+
+.service-fiche-meta {
+  margin-bottom: 0.4rem;
+  color: var(--app-muted, var(--ux-text-secondary, #49454f));
+  font-size: 0.88rem;
+}
+
+.service-situation-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.service-desk-empty,
+.service-desk-notice {
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--app-accent, var(--ux-primary, #6200ee)) 10%, transparent);
+}
+
+.service-desk-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  align-items: center;
+}
+
+.service-desk-pager p {
+  margin: 0;
+}
+
+.service-desk-pager div {
+  display: flex;
+  gap: 0.8rem;
+}
+
+.service-desk-pager a,
+.service-desk-back {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+
+@media (max-width: 767.98px) {
+  .service-desk-layout,
+  .service-situation-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.service-desk-card {
+    transition: none;
+  }
+
+  a.service-desk-card:hover {
+    transform: none;
+  }
+}
