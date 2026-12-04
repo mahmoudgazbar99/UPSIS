@@ -1,0 +1,118 @@
+/* Near-surface placeholders: soft white on light, soft dark on dark — every theme */
+
+body {
+  --sk-base: color-mix(in srgb, var(--app-text, #e6e1e5) 8%, var(--app-surface-strong, var(--app-bg, #1e1e1e)));
+  --sk-shine: color-mix(in srgb, var(--app-text, #e6e1e5) 18%, var(--app-surface-strong, var(--app-bg, #1e1e1e)));
+  --sk-card: color-mix(in srgb, var(--app-text, #e6e1e5) 5%, var(--app-surface-strong, var(--app-bg, #1e1e1e)));
+}
+
+body.theme-light {
+  --sk-base: color-mix(in srgb, var(--app-text, #1d1b20) 7%, var(--app-surface-strong, #ffffff));
+  --sk-shine: color-mix(in srgb, #ffffff 70%, var(--app-surface-strong, #ffffff));
+  --sk-card: color-mix(in srgb, var(--app-text, #1d1b20) 4%, var(--app-surface-strong, #ffffff));
+}
+
+body.theme-dark {
+  --sk-base: color-mix(in srgb, #ffffff 7%, var(--app-surface-strong, var(--app-bg, #1e1e1e)));
+  --sk-shine: color-mix(in srgb, #ffffff 14%, var(--app-surface-strong, var(--app-bg, #1e1e1e)));
+  --sk-card: color-mix(in srgb, #ffffff 5%, var(--app-surface-strong, var(--app-bg, #16181d)));
+}
+
+/* Student portal tokens */
+html[data-student-skin="nursing"] {
+  --sk-base: color-mix(in srgb, var(--ink, #ecfdf5) 8%, var(--surface, #12171f));
+  --sk-shine: color-mix(in srgb, var(--ink, #ecfdf5) 16%, var(--surface, #12171f));
+  --sk-card: color-mix(in srgb, var(--ink, #ecfdf5) 5%, var(--surface-2, var(--surface, #1a212b)));
+}
+
+html[data-student-skin="nursing"][data-theme="light"] {
+  --sk-base: color-mix(in srgb, var(--ink, #0a0f0d) 7%, var(--surface, #ffffff));
+  --sk-shine: color-mix(in srgb, #ffffff 65%, var(--surface, #ffffff));
+  --sk-card: color-mix(in srgb, var(--ink, #0a0f0d) 4%, var(--surface-2, var(--surface, #f0f5f2)));
+}
+
+.app-skeleton,
+.sk {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--sk-base);
+}
+
+.app-skeleton::after,
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, var(--sk-shine) 45%, transparent 70%);
+  transform: translateX(-100%);
+  animation: sk-shimmer 1.35s ease-in-out infinite;
+}
+
+.sk-line {
+  height: 0.85rem;
+  margin-bottom: 0.55rem;
+  border-radius: 999px;
+}
+
+.sk-line.is-short { width: 42%; }
+.sk-line.is-mid { width: 68%; }
+
+.sk-avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.sk-btn {
+  width: 8.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+}
+
+.sk-card {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem;
+  border-radius: 1.25rem;
+  background: var(--sk-card);
+}
+
+.sk-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.app-skeleton-stage {
+  display: grid;
+  gap: 0.85rem;
+  min-height: 18rem;
+  padding: 0.2rem 0;
+}
+
+.app-skeleton-stage[hidden] {
+  display: none;
+}
+
+.dashboard-content-panel iframe.is-ready {
+  animation: sk-fade 0.3s ease;
+}
+
+@keyframes sk-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@keyframes sk-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-skeleton::after,
+  .sk::after,
+  .dashboard-content-panel iframe.is-ready {
+    animation: none;
+  }
+}

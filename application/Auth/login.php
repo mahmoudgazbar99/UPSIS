@@ -2,13 +2,14 @@
 require_once app_path('bootstrap.php');
 $requestedRole = (string) ($_GET['role'] ?? '');
 if (logged_in() && $requestedRole === '' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: ' . (is_student() ? 'dashboard.php' : 'index.php'));
+    header('Location: ' . (is_student() ? 'dashboard' : 'index'));
     exit;
 }
 
 $error = match ((string) ($_GET['error'] ?? '')) {
     'stage_setup' => 'Le compte stage est temporairement indisponible. Contactez l’administrateur pour appliquer la migration des comptes stage.',
     'suspended' => 'Votre compte est suspendu. Contactez l’administrateur.',
+    'session_expired' => 'Session expirée pour inactivité. Veuillez vous reconnecter.',
     default => '',
 };
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -28,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         app_enter_role_session('admin', [
             'admin_auth_generation' => admin_auth_generation(),
         ]);
-        header('Location: index.php');
+        header('Location: index');
         exit;
     }
     if ($error === '' && $role === 'enseignant') {
@@ -53,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'teacher_id' => (int) $teacher['id_enseignant'],
                 'teacher_auth_generation' => (int) $teacher['auth_generation'],
             ]);
-            header('Location: index.php');
+            header('Location: index');
             exit;
         }
     }
@@ -72,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'stage_auth_generation' => (int) $stage['auth_generation'],
                     'stage_duty' => (string) ($stage['responsabilite'] ?? 'officer'),
                 ]);
-                header('Location: stage_portal.php');
+                header('Location: stage_portal');
                 exit;
             }
         }
@@ -87,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'finance_id' => (int) $finance['id_finance'],
                 'finance_auth_generation' => (int) $finance['auth_generation'],
             ]);
-            header('Location: index.php');
+            header('Location: index');
             exit;
         }
     }
@@ -102,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'scolarite_id' => (int) $office['id_scolarite'],
                 'scolarite_auth_generation' => (int) $office['auth_generation'],
             ]);
-            header('Location: index.php');
+            header('Location: index');
             exit;
         }
     }
@@ -124,11 +125,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="assets/theme-tokens.css?v=1" rel="stylesheet">
+  <link href="assets/lenis.css?v=1" rel="stylesheet">
   <link href="assets/motion.css?v=3" rel="stylesheet">
-  <link href="assets/style.css?v=91" rel="stylesheet">
-  <link href="assets/institut.css?v=3" rel="stylesheet">
-  <link href="assets/macos.css?v=51" rel="stylesheet">
-  <link href="assets/clarity.css?v=19" rel="stylesheet">
+  <link href="assets/style.css?v=96" rel="stylesheet">
+  <link href="assets/institut.css?v=4" rel="stylesheet">
+  <link href="assets/clarity.css?v=25" rel="stylesheet">
+  <link href="assets/app-theme-wipe.css?v=2" rel="stylesheet">
+  <link href="assets/lw-theme-toggle.css?v=1" rel="stylesheet">
+  <link href="assets/original-theme.css?v=18" rel="stylesheet">
   <script>
   (function () {
     try {
@@ -137,8 +141,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       var styleKey = 'app-style:' + owner;
       var theme = localStorage.getItem(themeKey) || 'dark';
       var style = localStorage.getItem(styleKey) || 'original';
-      if (style === 'alternate' || style === 'atlas') { style = 'original'; localStorage.setItem(styleKey, 'original'); }
-      if (style !== 'glass' && style !== 'macos' && style !== 'institut' && style !== 'clarity') style = 'original';
+      if (style === 'alternate' || style === 'atlas' || style === 'glass') { style = 'original'; localStorage.setItem(styleKey, 'original'); }
+      if (style === 'macos' || style === 'mac' || style === 'mac-os') { style = 'clarity'; localStorage.setItem(styleKey, 'clarity'); }
+      if (style !== 'institut' && style !== 'clarity') style = 'original';
+      if (window.matchMedia && window.matchMedia('(max-width: 991.98px)').matches) {
+        style = 'original';
+        document.documentElement.classList.add('phone-style-lock');
+      }
       document.documentElement.dataset.appTheme = theme === 'light' ? 'light' : 'dark';
       document.documentElement.dataset.appStyle = style;
       document.documentElement.dataset.themeOwner = owner;
@@ -153,13 +162,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     var body = document.body;
     var theme = document.documentElement.dataset.appTheme || 'dark';
     var style = document.documentElement.dataset.appStyle || 'original';
+    if (window.matchMedia && window.matchMedia('(max-width: 991.98px)').matches) {
+      style = 'original';
+      document.documentElement.classList.add('phone-style-lock');
+    }
     body.classList.toggle('theme-light', theme === 'light');
     body.classList.toggle('theme-dark', theme !== 'light');
-    body.classList.remove('theme-alternate', 'theme-atlas');
-    body.classList.toggle('theme-glass', style === 'glass');
-    body.classList.toggle('theme-macos', style === 'macos');
+    body.classList.remove('theme-alternate', 'theme-atlas', 'theme-glass', 'theme-macos');
     body.classList.toggle('theme-clarity', style === 'clarity');
     body.classList.toggle('theme-institut', style === 'institut');
+    body.classList.toggle('theme-original', style === 'original');
     document.documentElement.setAttribute('data-bs-theme', theme === 'light' ? 'light' : 'dark');
   })();
   </script>
@@ -168,18 +180,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <span class="visually-hidden">Thème visuel</span>
       <select class="theme-style-select" data-style-select aria-label="Choisir le thème" title="Choisir le thème">
         <option value="original">Original</option>
-        <option value="glass">Glass</option>
-        <option value="macos">Mac OS</option>
         <option value="clarity">Mac bureau</option>
         <option value="institut">Institut</option>
       </select>
     </label>
     <time class="clarity-menu-clock" data-clarity-clock datetime=""></time>
-    <button type="button" class="theme-toggle" data-theme-toggle aria-label="Activer le mode clair" title="Activer le mode clair">
-      <span class="theme-toggle-track" aria-hidden="true">
-        <svg class="theme-toggle-icon theme-toggle-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16.6 13.2A6.6 6.6 0 1 1 10.8 5.4 5.2 5.2 0 0 0 16.6 13.2z"/></svg>
-        <svg class="theme-toggle-icon theme-toggle-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.2 6.2l1.4 1.4M16.4 16.4l1.4 1.4M17.8 6.2l-1.4 1.4M7.6 16.4 6.2 17.8"/></svg>
-        <span class="theme-toggle-knob"></span>
+    <button type="button" class="theme-toggle lw-theme-toggle" data-theme-toggle aria-label="Activer le mode clair" title="Activer le mode clair">
+      <span class="lw-theme-sky" aria-hidden="true">
+        <span class="lw-theme-cloud"></span>
+        <span class="lw-theme-stars"><span></span><span></span><span></span></span>
+      </span>
+      <span class="lw-theme-thumb" aria-hidden="true">
+        <svg class="lw-theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.2 6.2l1.4 1.4M16.4 16.4l1.4 1.4M17.8 6.2l-1.4 1.4M7.6 16.4 6.2 17.8"/></svg>
+        <svg class="lw-theme-moon" viewBox="0 0 24 24"><path d="M16.6 13.2A6.6 6.6 0 1 1 10.8 5.4 5.2 5.2 0 0 0 16.6 13.2z"/></svg>
       </span>
       <span data-theme-icon class="visually-hidden">☀</span>
       <span data-theme-label class="visually-hidden">Clair</span>
@@ -203,8 +216,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </aside>
     <div class="card shadow-lg login-card">
       <div class="card-body p-5">
-        <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
-        <form method="post" action="login.php">
+        <?php if ($error): ?><div class="alert alert-danger" data-login-fail="1" role="alert"><?= e($error) ?></div><?php endif; ?>
+        <form method="post" action="login">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <label class="form-label" for="role">Se connecter en tant que</label>
           <?php
@@ -227,7 +240,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           </div>
           <button type="submit" class="btn btn-primary w-100 btn-lg">Se connecter</button>
         </form>
-        <p class="small text-secondary text-center mt-3 mb-0">Accès personnel</p>
+        <p class="small text-secondary text-center mt-3 mb-2">Accès personnel</p>
+        <p class="text-center mb-0"><a class="login-home-link" href="accueil">Accueil</a></p>
       </div>
     </div>
   </div>
@@ -276,29 +290,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       if (!named) username.value = '';
     }
     function normalizeStyle(value) {
-      if (value === 'atlas' || value === 'alternate') return 'original';
-      if (value === 'glass') return 'glass';
-      if (value === 'macos' || value === 'mac' || value === 'mac-os') return 'macos';
-      if (value === 'clarity' || value === 'mac-clair') return 'clarity';
+      if (value === 'atlas' || value === 'alternate' || value === 'glass') return 'original';
+      if (value === 'macos' || value === 'mac' || value === 'mac-os' || value === 'clarity' || value === 'mac-clair') return 'clarity';
       if (value === 'institut' || value === 'accueil') return 'institut';
       return 'original';
     }
     const themeOwner = document.documentElement.dataset.themeOwner || 'invite';
     const themeKey = 'app-theme:' + themeOwner;
     const styleKey = 'app-style:' + themeOwner;
+    function isPhoneViewport() {
+      return window.matchMedia('(max-width: 991.98px)').matches;
+    }
     function applyStyle(value) {
-      const style = normalizeStyle(value);
-      if (localStorage.getItem(styleKey) === 'alternate' || localStorage.getItem(styleKey) === 'atlas') localStorage.setItem(styleKey, 'original');
-      body.classList.remove('theme-alternate', 'theme-atlas');
-      body.classList.toggle('theme-glass', style === 'glass');
-      body.classList.toggle('theme-macos', style === 'macos');
+      var style = isPhoneViewport() ? 'original' : normalizeStyle(value);
+      if (isPhoneViewport()) document.documentElement.classList.add('phone-style-lock');
+      else document.documentElement.classList.remove('phone-style-lock');
+      if (!isPhoneViewport() && (localStorage.getItem(styleKey) === 'alternate' || localStorage.getItem(styleKey) === 'atlas')) {
+        localStorage.setItem(styleKey, 'original');
+      }
+      body.classList.remove('theme-alternate', 'theme-atlas', 'theme-glass', 'theme-macos');
       body.classList.toggle('theme-clarity', style === 'clarity');
       body.classList.toggle('theme-institut', style === 'institut');
+      body.classList.toggle('theme-original', style === 'original');
       document.documentElement.dataset.appStyle = style;
-      if (styleSelect && styleSelect.value !== style) styleSelect.value = style;
+      if (!isPhoneViewport() && (value === 'glass' || value === 'macos' || value === 'mac' || value === 'mac-os')) {
+        localStorage.setItem(styleKey, style);
+      }
+      if (styleSelect) {
+        if (styleSelect.value !== style) styleSelect.value = style;
+        styleSelect.disabled = isPhoneViewport();
+      }
     }
     applyTheme(localStorage.getItem(themeKey) || 'dark');
     applyStyle(localStorage.getItem(styleKey) || 'original');
+    window.addEventListener('resize', function () {
+      applyStyle(isPhoneViewport() ? 'original' : (localStorage.getItem(styleKey) || 'original'));
+    });
     updateRole();
     role.addEventListener('change', updateRole);
     const password = document.querySelector('#password');
@@ -315,12 +342,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         password.focus();
       });
     }
-    toggle.addEventListener('click', function () { const next = body.classList.contains('theme-light') ? 'dark' : 'light'; localStorage.setItem(themeKey, next); applyTheme(next); });
-    styleSelect.addEventListener('change', function () {
-      const next = normalizeStyle(styleSelect.value);
-      localStorage.setItem(styleKey, next);
-      applyStyle(next);
+    toggle.addEventListener('click', function () {
+      if (window.appThemeWipe && window.appThemeWipe.busy()) return;
+      const previous = body.classList.contains('theme-light') ? 'light' : 'dark';
+      const next = previous === 'light' ? 'dark' : 'light';
+      const applyNext = function () { localStorage.setItem(themeKey, next); applyTheme(next); };
+      if (!window.appThemeWipe || !window.appThemeWipe.run(toggle, previous, applyNext)) applyNext();
     });
+    if (styleSelect) {
+      styleSelect.addEventListener('change', function () {
+        if (isPhoneViewport()) {
+          styleSelect.value = 'original';
+          applyStyle('original');
+          return;
+        }
+        const next = normalizeStyle(styleSelect.value);
+        localStorage.setItem(styleKey, next);
+        applyStyle(next);
+      });
+    }
     const win = document.querySelector('[data-macos-window]');
     const restoreBtn = document.querySelector('[data-macos-restore]');
     function restoreWindow() {
@@ -331,7 +371,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     document.querySelectorAll('[data-macos-action]').forEach(function (btn) {
       btn.addEventListener('click', function (event) {
         event.preventDefault();
-        if (!(body.classList.contains('theme-macos') || body.classList.contains('theme-clarity')) || !win) return;
+        if (!body.classList.contains('theme-clarity') || !win) return;
         const action = btn.getAttribute('data-macos-action');
         if (action === 'close' || action === 'minimize') {
           win.classList.remove('is-maximized');
@@ -345,7 +385,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     const titlebar = document.querySelector('[data-macos-titlebar]');
     if (titlebar && win) {
       titlebar.addEventListener('dblclick', function () {
-        if (!(body.classList.contains('theme-macos') || body.classList.contains('theme-clarity'))) return;
+        if (!body.classList.contains('theme-clarity')) return;
         win.classList.toggle('is-maximized');
       });
     }
@@ -358,6 +398,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
   </script>
   <?php endif; ?>
+<link href="assets/login-fail-lottie.css?v=5" rel="stylesheet">
+<script type="module" src="assets/login-fail-lottie.js?v=5"></script>
+<script src="assets/app-theme-wipe.js?v=7"></script>
+<script src="assets/lenis.min.js?v=1" defer></script>
+<script src="assets/lenis-init.js?v=1" defer></script>
 <script src="assets/motion.js?v=3" defer></script>
 </body>
 </html>

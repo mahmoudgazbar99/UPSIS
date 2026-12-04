@@ -6,8 +6,28 @@ if (defined('APP_CONFIG_LOADED')) {
 }
 define('APP_CONFIG_LOADED', true);
 
+function app_is_candidate_request(): bool
+{
+    $script = app_normalized_script();
+    $candidatePages = [
+        'connexion_candidat.php',
+        'espace_candidat.php',
+        'admission_document_file.php',
+    ];
+    if (in_array($script, $candidatePages, true)) {
+        return true;
+    }
+    if ($script === 'logout.php' && ($_GET['espace'] ?? '') === 'candidat') {
+        return true;
+    }
+    return false;
+}
+
 function app_is_student_request(): bool
 {
+    if (app_is_candidate_request()) {
+        return false;
+    }
     $script = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
     if ($script === 'account_status.php') {
         return ($_GET['espace'] ?? '') === 'etudiant';
@@ -22,6 +42,8 @@ function app_is_student_request(): bool
         'connexion_etudiant.php',
         'creer_espace_etudiant.php',
         'etudiant_inbox.php',
+        'student_photo.php',
+        'releve_etudiant.php',
     ];
     if (in_array($script, $studentPages, true)) {
         return true;
@@ -33,7 +55,7 @@ function app_is_student_request(): bool
         return true;
     }
     $refererPath = (string) (parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_PATH) ?: '');
-    return in_array(basename($refererPath), $studentPages, true);
+    return in_array(app_normalized_script($refererPath), $studentPages, true);
 }
 
 function app_normalized_script(?string $path = null): string
@@ -41,6 +63,11 @@ function app_normalized_script(?string $path = null): string
     $script = $path === null
         ? basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''))
         : basename($path);
+    // Front-controller internal rewrites can leave SCRIPT_NAME as index.php.
+    if ($path === null && ($script === 'index.php' || $script === '' || $script === '/' || $script === '.')) {
+        $requestPath = (string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH) ?: '');
+        $script = basename($requestPath);
+    }
     if ($script === '' || $script === '/' || $script === '.') {
         return '';
     }
@@ -65,6 +92,7 @@ function app_role_session_name(string $role): string
         'finance' => 'ESG_FINANCE',
         'scolarite' => 'ESG_SCOLARITE',
         'etudiant' => 'ESG_STUDENT',
+        'candidat' => 'ESG_CANDIDATE',
         default => 'PHPSESSID',
     };
 }
@@ -86,9 +114,18 @@ function app_request_wants_stage_session(): bool
     return str_starts_with($script, 'stage_') || str_starts_with($referer, 'stage_');
 }
 
+function app_request_is_https(): bool
+{
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        return true;
+    }
+    return getenv('RENDER') === 'true'
+        && strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+}
+
 function app_session_cookie_params(): void
 {
-    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    $https = app_request_is_https();
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',
@@ -137,6 +174,10 @@ function app_staff_session_candidates(): array
 
 function app_open_request_session(): void
 {
+    if (app_is_candidate_request()) {
+        app_start_named_session('ESG_CANDIDATE');
+        return;
+    }
     if (app_is_student_request()) {
         app_start_named_session('ESG_STUDENT');
         return;
@@ -177,6 +218,7 @@ function app_enter_role_session(string $role, array $values): void
     session_regenerate_id(true);
     $_SESSION = $values;
     $_SESSION['user_role'] = $role;
+    $_SESSION['last_activity'] = time();
     session_write_close();
 }
 
@@ -194,22 +236,120 @@ const DB_PASS = 'myapp_password';
 
 require_once __DIR__ . '/pgsql.php';
 
+function app_load_env_file(string $path): void
+{
+    if (!is_file($path)) {
+        return;
+    }
+    $lines = file($path, FILE_IGNORE_NEW_LINES);
+    if ($lines === false) {
+        return;
+    }
+    foreach ($lines as $line) {
+        $line = trim($line);
+        if ($line === '' || str_starts_with($line, '#')) {
+            continue;
+        }
+        $eq = strpos($line, '=');
+        if ($eq === false) {
+            continue;
+        }
+        $key = trim(substr($line, 0, $eq));
+        $value = trim(substr($line, $eq + 1));
+        if ($key === '' || getenv($key) !== false) {
+            continue;
+        }
+        if (
+            (str_starts_with($value, '"') && str_ends_with($value, '"'))
+            || (str_starts_with($value, "'") && str_ends_with($value, "'"))
+        ) {
+            $value = substr($value, 1, -1);
+        }
+        putenv($key . '=' . $value);
+        $_ENV[$key] = $value;
+    }
+}
+
+function app_load_env(): void
+{
+    static $loaded = false;
+    if ($loaded) {
+        return;
+    }
+    $loaded = true;
+    $root = dirname(__DIR__);
+    app_load_env_file($root . DIRECTORY_SEPARATOR . '.env');
+    app_load_env_file($root . DIRECTORY_SEPARATOR . '.env.local');
+}
+
+function app_schema_flag_path(string $name): string
+{
+    return storage_path('cache' . DIRECTORY_SEPARATOR . 'schema_' . preg_replace('/[^a-z0-9_]+/i', '_', $name) . '.ready');
+}
+
+function app_schema_is_ready(string $name): bool
+{
+    return is_file(app_schema_flag_path($name));
+}
+
+function app_schema_mark_ready(string $name): void
+{
+    $path = app_schema_flag_path($name);
+    $dir = dirname($path);
+    if (!is_dir($dir)) {
+        mkdir($dir, 0775, true);
+    }
+    touch($path);
+}
+
 function db_connect(): AppPdo
 {
-    $host = getenv('DB_HOST') ?: DB_HOST;
-    $port = getenv('DB_PORT') ?: DB_PORT;
-    $pdo = new AppPdo(
-        'pgsql:host=' . $host . ';port=' . $port . ';dbname=' . (getenv('DB_NAME') ?: DB_NAME),
-        getenv('DB_USER') ?: DB_USER,
-        getenv('DB_PASS') ?: DB_PASS,
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false,
-        ]
-    );
+    app_load_env();
+    // Neon only on Render. Prefer pooled URL for web (faster handshakes after wake).
+    // Local Docker keeps its own Postgres so logins stay fast.
+    $url = getenv('RENDER') === 'true'
+        ? (getenv('DATABASE_URL') ?: getenv('DATABASE_URL_UNPOOLED') ?: '')
+        : '';
+    $usingPooler = $url !== '' && str_contains((string) (parse_url($url, PHP_URL_HOST) ?: ''), '-pooler');
+    $options = [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        // Neon transaction pooler cannot keep native prepared statements across checkouts.
+        PDO::ATTR_EMULATE_PREPARES => $usingPooler,
+    ];
+    if ($url !== '') {
+        $parts = parse_url($url);
+        if ($parts === false || empty($parts['host'])) {
+            throw new RuntimeException('Database URL is invalid.');
+        }
+        $query = [];
+        if (!empty($parts['query'])) {
+            parse_str($parts['query'], $query);
+        }
+        $sslmode = (string) ($query['sslmode'] ?? 'require');
+        // Neon pooler rejects multi -c startup options. Keep DSN minimal.
+        $dsn = 'pgsql:host=' . $parts['host']
+            . ';port=' . (string) ($parts['port'] ?? '5432')
+            . ';dbname=' . ltrim((string) ($parts['path'] ?? ''), '/')
+            . ';sslmode=' . $sslmode
+            . ';connect_timeout=8';
+        $pdo = new AppPdo($dsn, rawurldecode((string) ($parts['user'] ?? '')), rawurldecode((string) ($parts['pass'] ?? '')), $options);
+    } else {
+        $host = getenv('DB_HOST') ?: DB_HOST;
+        $port = getenv('DB_PORT') ?: DB_PORT;
+        $pdo = new AppPdo(
+            'pgsql:host=' . $host . ';port=' . $port . ';dbname=' . (getenv('DB_NAME') ?: DB_NAME) . ';connect_timeout=5',
+            getenv('DB_USER') ?: DB_USER,
+            getenv('DB_PASS') ?: DB_PASS,
+            $options
+        );
+    }
+    // Prefer per-request SET over DSN options (pooler-safe inside the checkout).
     $pdo->exec("SET client_encoding TO 'UTF8'");
     $pdo->exec("SET TIME ZONE 'UTC'");
+    if (getenv('RENDER') === 'true') {
+        $pdo->exec('SET statement_timeout TO 20000');
+    }
     return $pdo;
 }
 
@@ -271,7 +411,7 @@ function app_send_security_headers(): void
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
     header('X-Permitted-Cross-Domain-Policies: none');
-    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    if (app_request_is_https()) {
         header('Strict-Transport-Security: max-age=15552000');
     }
 }
@@ -281,6 +421,7 @@ function is_teacher(): bool { return ($_SESSION['user_role'] ?? '') === 'enseign
 function is_finance(): bool { return ($_SESSION['user_role'] ?? '') === 'finance'; }
 function is_stage(): bool { return ($_SESSION['user_role'] ?? '') === 'stage'; }
 function is_student(): bool { return ($_SESSION['user_role'] ?? '') === 'etudiant'; }
+function is_candidate_role(): bool { return ($_SESSION['user_role'] ?? '') === 'candidat'; }
 function account_is_active_value(mixed $value): bool
 {
     return in_array($value, [true, 1, '1', 't', 'true'], true);
@@ -391,7 +532,11 @@ function require_finance(): void {
 }
 function app_logout_current(?bool $studentSpace = null): string
 {
-    $next = ($studentSpace ?? app_is_student_request()) ? 'connexion_etudiant.php' : 'login.php';
+    if (app_is_candidate_request() || (($_GET['espace'] ?? '') === 'candidat') || (($_SESSION['user_role'] ?? '') === 'candidat')) {
+        $next = 'connexion_candidat.php';
+    } else {
+        $next = ($studentSpace ?? app_is_student_request()) ? 'connexion_etudiant.php' : 'login.php';
+    }
     $_SESSION = [];
     if (session_status() === PHP_SESSION_ACTIVE) {
         if (ini_get('session.use_cookies')) {
@@ -474,6 +619,13 @@ function current_account_session_status(): string
         $accountId = (int) ($_SESSION['id_etudiant'] ?? 0);
         $generationKey = 'student_auth_generation';
         $query = 'SELECT active, auth_generation FROM etudiant_compte WHERE id_etudiant = ? LIMIT 1';
+    } elseif (function_exists('is_candidate') && is_candidate()) {
+        if (function_exists('admissions_ensure')) {
+            admissions_ensure();
+        }
+        $accountId = (int) ($_SESSION['candidate_id'] ?? 0);
+        $generationKey = 'candidate_auth_generation';
+        $query = 'SELECT active, auth_generation FROM admission_candidate WHERE id_candidate = ? LIMIT 1';
     } else {
         return 'revoked';
     }
@@ -657,14 +809,14 @@ function enforce_student_route_isolation(): void {
     if (!is_student() || app_public_entry()) {
         return;
     }
-    $script = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $script = app_normalized_script();
     if ($script === 'account_status.php' && ($_GET['espace'] ?? '') === 'etudiant') {
         return;
     }
-    if (in_array($script, ['dashboard.php', 'logout.php', 'etudiant_inbox.php', 'stage_dossier.php', 'stage_document.php', 'stage_demande.php', 'emploi_pdf.php', 'cours_fichier.php'], true)) {
+    if (in_array($script, ['dashboard.php', 'logout.php', 'etudiant_inbox.php', 'student_photo.php', 'stage_dossier.php', 'stage_document.php', 'stage_demande.php', 'emploi_pdf.php', 'cours_fichier.php', 'releve_etudiant.php'], true)) {
         return;
     }
-    header('Location: dashboard.php');
+    header('Location: /dashboard?panel=profil');
     exit;
 }
 enforce_student_route_isolation();
@@ -787,7 +939,7 @@ function student_notifications_ensure_tables(PDO $pdo): void
 function student_notification_link(?string $link): ?string
 {
     $link = trim((string) $link);
-    if ($link === '' || strlen($link) > 255 || !preg_match('/^dashboard\.php\?panel=cours(?:&cours=\d{1,10}(?:&dossier=\d{1,10})?)?\z/', $link)) {
+    if ($link === '' || strlen($link) > 255 || !preg_match('/^dashboard\.php\?panel=(?:cours(?:&cours=\d{1,10}(?:&dossier=\d{1,10})?)?|profil|emploi|notes|plan|absences|groupe|psy|contacts|reclamation|attestation)\z/', $link)) {
         return null;
     }
     return $link;
@@ -899,6 +1051,30 @@ function student_notification_mark_read(PDO $pdo, int $studentId, int $notificat
     return $query->rowCount() > 0;
 }
 
+function student_notification_delete(PDO $pdo, int $studentId, int $notificationId): bool
+{
+    student_notifications_ensure_tables($pdo);
+    if ($studentId <= 0 || $notificationId <= 0) {
+        return false;
+    }
+    $query = $pdo->prepare(
+        'DELETE FROM etudiant_notifications WHERE id_notif = ? AND id_etudiant = ?'
+    );
+    $query->execute([$notificationId, $studentId]);
+    return $query->rowCount() > 0;
+}
+
+function student_notifications_delete_all(PDO $pdo, int $studentId): int
+{
+    student_notifications_ensure_tables($pdo);
+    if ($studentId <= 0) {
+        return 0;
+    }
+    $query = $pdo->prepare('DELETE FROM etudiant_notifications WHERE id_etudiant = ?');
+    $query->execute([$studentId]);
+    return $query->rowCount();
+}
+
 function student_attestation_board(PDO $pdo, int $studentId): array
 {
     attestation_ensure_tables($pdo);
@@ -945,7 +1121,8 @@ function student_notifications_payload(PDO $pdo, int $studentId): array
 function ensure_etudiant_compte_table(PDO $pdo): void
 {
     static $ready = false;
-    if ($ready) {
+    if ($ready || app_schema_is_ready('etudiant_compte')) {
+        $ready = true;
         return;
     }
     $pdo->exec(
@@ -965,48 +1142,113 @@ function ensure_etudiant_compte_table(PDO $pdo): void
         $pdo->exec('ALTER TABLE etudiant_compte ADD COLUMN auth_generation INT UNSIGNED NOT NULL DEFAULT 1');
     }
     $ready = true;
+    app_schema_mark_ready('etudiant_compte');
 }
 
-function assign_tronc_commun_groups(PDO $pdo, int $studentId): void {
+function group_enrollment_count(PDO $pdo, int $groupId): int
+{
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM groupe_etudiant WHERE id_groupe = ?');
+    $stmt->execute([$groupId]);
+    return (int) $stmt->fetchColumn();
+}
+
+function group_capacity_remaining(PDO $pdo, int $groupId): int
+{
+    $stmt = $pdo->prepare(
+        'SELECT g.capacite,
+                (SELECT COUNT(*) FROM groupe_etudiant ge WHERE ge.id_groupe = g.id_groupe) AS effectif
+         FROM groupe g
+         WHERE g.id_groupe = ?
+         LIMIT 1'
+    );
+    $stmt->execute([$groupId]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        throw new RuntimeException('Groupe introuvable.');
+    }
+    return max(0, (int) $row['capacite'] - (int) $row['effectif']);
+}
+
+function group_assert_can_add(PDO $pdo, int $groupId, int $seats = 1): void
+{
+    $remaining = group_capacity_remaining($pdo, $groupId);
+    if ($remaining < $seats) {
+        throw new RuntimeException('Ce groupe a atteint sa capacité maximale.');
+    }
+}
+
+/**
+ * Pick an open Cours group under capacity, then an open TD child.
+ *
+ * @return array{0:int,1:int}
+ */
+function group_pick_course_and_td(PDO $pdo, string $semester): array
+{
     $courseQuery = $pdo->prepare(
-        'SELECT g.id_groupe, COUNT(ge.id_etudiant) AS effectif
+        'SELECT g.id_groupe, g.capacite, COUNT(ge.id_etudiant) AS effectif
          FROM groupe g
          LEFT JOIN groupe_etudiant ge ON ge.id_groupe = g.id_groupe
          WHERE g.semestre = ? AND g.type_groupe = "Cours"
-         GROUP BY g.id_groupe, g.numero
+         GROUP BY g.id_groupe, g.numero, g.capacite
          ORDER BY g.numero'
     );
+    $courseQuery->execute([$semester]);
+    $courses = $courseQuery->fetchAll();
+    if (!$courses) {
+        throw new RuntimeException('Aucun groupe Cours disponible pour ' . $semester . '.');
+    }
+
+    $openCourses = array_values(array_filter(
+        $courses,
+        static fn (array $course): bool => (int) $course['effectif'] < (int) $course['capacite']
+    ));
+    if (!$openCourses) {
+        throw new RuntimeException('Tous les groupes Cours de ' . $semester . ' ont atteint leur capacité maximale.');
+    }
+
+    $minimumEnrollment = min(array_map(
+        static fn (array $course): int => (int) $course['effectif'],
+        $openCourses
+    ));
+    $leastPopulated = array_values(array_filter(
+        $openCourses,
+        static fn (array $course): bool => (int) $course['effectif'] === $minimumEnrollment
+    ));
+    $courseGroupId = (int) $leastPopulated[random_int(0, count($leastPopulated) - 1)]['id_groupe'];
+
     $tdQuery = $pdo->prepare(
-        'SELECT id_groupe FROM groupe
-         WHERE id_groupe_parent = ? AND type_groupe = "TD"
-         ORDER BY numero'
+        'SELECT g.id_groupe, g.capacite, COUNT(ge.id_etudiant) AS effectif
+         FROM groupe g
+         LEFT JOIN groupe_etudiant ge ON ge.id_groupe = g.id_groupe
+         WHERE g.id_groupe_parent = ? AND g.type_groupe = "TD"
+         GROUP BY g.id_groupe, g.numero, g.capacite
+         ORDER BY g.numero'
     );
+    $tdQuery->execute([$courseGroupId]);
+    $tdGroups = $tdQuery->fetchAll();
+    if (count($tdGroups) !== 2) {
+        throw new RuntimeException('Chaque groupe Cours doit avoir exactement deux groupes TD.');
+    }
+    $openTd = array_values(array_filter(
+        $tdGroups,
+        static fn (array $td): bool => (int) $td['effectif'] < (int) $td['capacite']
+    ));
+    if (!$openTd) {
+        throw new RuntimeException('Les groupes TD liés au Cours sélectionné ont atteint leur capacité maximale.');
+    }
+    $tdGroupId = (int) $openTd[random_int(0, count($openTd) - 1)]['id_groupe'];
+
+    return [$courseGroupId, $tdGroupId];
+}
+
+function assign_tronc_commun_groups(PDO $pdo, int $studentId): void {
     $attach = $pdo->prepare('INSERT INTO groupe_etudiant (id_groupe, id_etudiant) VALUES (?, ?)');
     foreach (['S1', 'S2', 'S3'] as $semester) {
-        $courseQuery->execute([$semester]);
-        $courses = $courseQuery->fetchAll();
-        if (!$courses) {
-            throw new RuntimeException('Aucun groupe Cours disponible pour ' . $semester . '.');
-        }
-
-        $minimumEnrollment = min(array_map(
-            static fn (array $course): int => (int) $course['effectif'],
-            $courses
-        ));
-        $leastPopulated = array_values(array_filter(
-            $courses,
-            static fn (array $course): bool => (int) $course['effectif'] === $minimumEnrollment
-        ));
-        $courseGroupId = (int) $leastPopulated[random_int(0, count($leastPopulated) - 1)]['id_groupe'];
-
-        $tdQuery->execute([$courseGroupId]);
-        $tdGroupIds = array_map('intval', $tdQuery->fetchAll(PDO::FETCH_COLUMN));
-        if (count($tdGroupIds) !== 2) {
-            throw new RuntimeException('Chaque groupe Cours doit avoir exactement deux groupes TD.');
-        }
-
+        [$courseGroupId, $tdGroupId] = group_pick_course_and_td($pdo, $semester);
+        group_assert_can_add($pdo, $courseGroupId);
+        group_assert_can_add($pdo, $tdGroupId);
         $attach->execute([$courseGroupId, $studentId]);
-        $attach->execute([$tdGroupIds[random_int(0, 1)], $studentId]);
+        $attach->execute([$tdGroupId, $studentId]);
     }
 }
 
@@ -1016,46 +1258,13 @@ function assign_student_to_academic_groups(PDO $pdo, int $studentId, string $lev
         throw new RuntimeException('Le niveau académique sélectionné est invalide.');
     }
 
-    $courseQuery = $pdo->prepare(
-        'SELECT g.id_groupe, COUNT(ge.id_etudiant) AS effectif
-         FROM groupe g
-         LEFT JOIN groupe_etudiant ge ON ge.id_groupe = g.id_groupe
-         WHERE g.semestre = ? AND g.type_groupe = "Cours"
-         GROUP BY g.id_groupe, g.numero
-         ORDER BY g.numero'
-    );
-    $tdQuery = $pdo->prepare(
-        'SELECT id_groupe FROM groupe
-         WHERE id_groupe_parent = ? AND type_groupe = "TD"
-         ORDER BY numero'
-    );
     $attach = $pdo->prepare('INSERT INTO groupe_etudiant (id_groupe, id_etudiant) VALUES (?, ?)');
-
     foreach ($semesters as $semester) {
-        $courseQuery->execute([$semester]);
-        $courses = $courseQuery->fetchAll();
-        if (!$courses) {
-            throw new RuntimeException('Aucun groupe Cours disponible pour ' . $semester . '.');
-        }
-
-        $minimumEnrollment = min(array_map(
-            static fn (array $course): int => (int) $course['effectif'],
-            $courses
-        ));
-        $leastPopulated = array_values(array_filter(
-            $courses,
-            static fn (array $course): bool => (int) $course['effectif'] === $minimumEnrollment
-        ));
-        $courseGroupId = (int) $leastPopulated[random_int(0, count($leastPopulated) - 1)]['id_groupe'];
-
-        $tdQuery->execute([$courseGroupId]);
-        $tdGroupIds = array_map('intval', $tdQuery->fetchAll(PDO::FETCH_COLUMN));
-        if (count($tdGroupIds) !== 2) {
-            throw new RuntimeException('Chaque groupe Cours doit avoir exactement deux groupes TD.');
-        }
-
+        [$courseGroupId, $tdGroupId] = group_pick_course_and_td($pdo, $semester);
+        group_assert_can_add($pdo, $courseGroupId);
+        group_assert_can_add($pdo, $tdGroupId);
         $attach->execute([$courseGroupId, $studentId]);
-        $attach->execute([$tdGroupIds[random_int(0, 1)], $studentId]);
+        $attach->execute([$tdGroupId, $studentId]);
     }
 }
 
@@ -1299,7 +1508,7 @@ function ensure_teacher_active(PDO $pdo): void
 
 function audit_record(string $category, string $action, string $summary): void
 {
-    if (!in_array($category, ['note', 'paiement', 'presence', 'compte', 'reglage', 'stage', 'cours'], true)) {
+    if (!in_array($category, ['note', 'paiement', 'presence', 'compte', 'reglage', 'stage', 'cours', 'admission'], true)) {
         return;
     }
     try {
@@ -1347,7 +1556,14 @@ function audit_record(string $category, string $action, string $summary): void
 
 require_once __DIR__ . '/support/institution.php';
 require_once __DIR__ . '/support/academic_policy.php';
+require_once __DIR__ . '/support/certificate_config.php';
+require_once __DIR__ . '/support/inscription_policy.php';
+require_once __DIR__ . '/support/security_policy.php';
+require_once __DIR__ . '/support/result_publication.php';
 require_once __DIR__ . '/support/course_library.php';
+require_once __DIR__ . '/support/admissions.php';
+require_once __DIR__ . '/support/preregistration.php';
 if (!in_array(basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')), ['account_status.php', 'etudiant_inbox.php'], true)) {
     validate_current_account_status();
 }
+app_enforce_session_idle();

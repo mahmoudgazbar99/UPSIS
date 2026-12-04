@@ -1,0 +1,23 @@
+# PHP is not a Render native runtime — Docker is required on Render.
+# Free plan sleeps after idle; first hit can take 30–90s+ (Render wake + Neon wake).
+# Prefer Neon POOLED DATABASE_URL (host contains -pooler) for web traffic.
+services:
+  - type: web
+    name: upsis
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    # Must match Neon (eu-central-1). Oregon→Frankfurt DB latency was ~9s/page.
+    region: frankfurt
+    # Must not hit Neon — / and /accueil boot the full ERP and wake the DB.
+    healthCheckPath: /health.php
+    envVars:
+      - key: RENDER
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: NEON_BRANCH
+        sync: false
+

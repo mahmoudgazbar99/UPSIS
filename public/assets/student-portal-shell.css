@@ -1,0 +1,432 @@
+/* Phone shell only on small screens. Desktop keeps the full student layout. */
+
+.portal-menu-btn,
+.portal-edge,
+.portal-backdrop,
+.portal-drawer {
+  display: none;
+}
+
+.portal-stage,
+.portal-phone {
+  display: contents;
+}
+
+@media (max-width: 767.98px) {
+  .portal-stage {
+    display: block;
+    min-height: 100vh;
+    background: #07080c;
+  }
+
+  .portal-phone {
+    display: block;
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    margin: 0 auto;
+    background: #101114;
+    color: #f4f1ea;
+  }
+
+  .portal-phone .student-space-bar,
+  .portal-phone .student-space-main {
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .portal-menu-btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #f4f1ea;
+  }
+
+  .portal-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .portal-phone .student-space-cards {
+    display: none;
+  }
+
+  .portal-phone .student-space-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+    border: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0;
+    background: rgba(16, 17, 20, 0.94);
+    box-shadow: none;
+  }
+
+  .portal-phone .student-space-bar > div:not(.student-space-bar-actions) {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .portal-phone .student-space-bar-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    width: auto;
+    margin-left: auto;
+    flex: 0 0 auto;
+  }
+
+  .portal-phone .student-space-bar > div > p,
+  .portal-phone .student-space-bar-actions > a {
+    display: none;
+  }
+
+  .portal-phone .student-inbox-empty,
+  .portal-phone .student-inbox-title,
+  .portal-phone .student-inbox-error {
+    display: block;
+  }
+
+  .portal-phone .student-space-bar > img {
+    width: 28px;
+  }
+
+  .portal-phone .student-bar-logo {
+    width: 22px;
+    height: 22px;
+  }
+
+  .portal-phone .lw-avatar {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+
+  .portal-phone .lw-avatar img {
+    width: 100%;
+    height: 100%;
+  }
+
+  .portal-phone .student-space-bar strong {
+    display: block;
+    overflow: hidden;
+    font-family: "Outfit", sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-theme="light"] .portal-stage {
+    background: #c5c5ce;
+  }
+
+  html[data-theme="light"] .portal-phone {
+    background: #d9d9e1;
+    color: #1a191d;
+  }
+
+  html[data-theme="light"] .portal-drawer {
+    background: #e4e4eb;
+    color: #1a191d;
+  }
+
+  html[data-theme="light"] .portal-drawer-kicker {
+    color: #5c5a63;
+  }
+
+  html[data-theme="light"] .portal-drawer button,
+  html[data-theme="light"] .portal-drawer a {
+    color: #1a191d;
+  }
+
+  html[data-theme="light"] .portal-drawer button[aria-pressed="true"] {
+    background: rgba(26, 25, 29, 0.1);
+  }
+
+  html[data-theme="light"] .portal-menu-btn,
+  html[data-theme="light"] .portal-theme-toggle {
+    background: rgba(26, 25, 29, 0.08);
+    color: #1a191d;
+  }
+
+  .portal-phone .student-space-main {
+    width: 100%;
+    margin: 0;
+    padding: 12px 12px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .portal-phone .student-space-sheet {
+    margin-top: 0;
+    border-radius: 16px;
+  }
+
+  .portal-phone .student-space-sheet h1 {
+    font-size: 1.5rem;
+  }
+
+  .portal-phone .student-space-form input,
+  .portal-phone .student-space-form select,
+  .portal-phone .student-space-form textarea {
+    font-size: 16px;
+    min-height: 48px;
+  }
+
+  .portal-phone .student-space-table-wrap {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+
+  .portal-phone .student-space table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .portal-phone .student-space th,
+  .portal-phone .student-space td {
+    white-space: nowrap;
+  }
+
+  .portal-phone .student-unite-name {
+    display: none;
+  }
+
+  .portal-edge {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 55;
+    width: 22px;
+    touch-action: none;
+  }
+
+  .portal-phone.is-drawer-open .portal-edge {
+    display: none;
+  }
+
+  .portal-phone.is-drawer-open .portal-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .portal-drawer {
+    display: block;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 70;
+    width: min(300px, 86vw);
+    padding: max(28px, env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    background: #16181d;
+    color: #f4f1ea;
+    box-shadow: 16px 0 40px rgba(0, 0, 0, 0.35);
+    transform: translateX(-100%);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    touch-action: pan-y;
+  }
+
+  .portal-phone.is-drawer-open .portal-drawer {
+    transform: translateX(0);
+  }
+
+  .portal-drawer-kicker {
+    margin: 0;
+    color: #a7a29a;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .portal-drawer-name {
+    display: block;
+    margin: 4px 0 18px;
+    font-size: 18px;
+  }
+
+  .portal-drawer button,
+  .portal-drawer a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    margin: 0 0 8px;
+    cursor: pointer;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #f4f1ea;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+  }
+
+  .portal-drawer button[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .portal-drawer svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  body.portal-lock {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .portal-drawer,
+    .portal-backdrop {
+      transition: none;
+    }
+  }
+
+  .portal-drawer-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(45, 212, 191, 0.35);
+  }
+
+  .portal-drawer-head img {
+    width: 44px;
+    height: 44px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: rgba(45, 212, 191, 0.16);
+  }
+
+  .portal-drawer-head .student-bar-logo {
+    width: 28px;
+    height: 28px;
+    margin-left: auto;
+    border-radius: 0.4rem;
+    background: #fff;
+  }
+
+  .portal-drawer-head .lw-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .portal-drawer-head .portal-drawer-name {
+    margin: 2px 0 0;
+  }
+
+  .portal-phone .student-space-sheet,
+  .portal-phone .student-contact-card,
+  .portal-phone .student-profile-slide {
+    border-color: rgba(45, 212, 191, 0.42);
+  }
+
+  .portal-phone .student-space th {
+    color: #042f2e;
+    background: #2dd4bf;
+  }
+
+  .portal-phone .student-space-table-wrap {
+    border: 1px solid rgba(45, 212, 191, 0.4);
+    border-radius: 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .portal-phone .student-profile-slide:nth-child(3n + 1) {
+    background: linear-gradient(155deg, rgba(45, 212, 191, 0.42), rgba(12, 16, 18, 0.94) 72%);
+  }
+
+  .portal-phone .student-profile-slide:nth-child(3n + 2) {
+    background: linear-gradient(165deg, rgba(16, 185, 129, 0.34), rgba(8, 12, 14, 0.96) 70%);
+  }
+
+  .portal-phone .student-profile-slide:nth-child(3n) {
+    background: linear-gradient(175deg, rgba(13, 148, 136, 0.28), rgba(10, 10, 12, 0.96) 68%);
+  }
+
+  .portal-phone .student-space-sheet:not([hidden]),
+  .portal-phone .student-contact-card {
+    animation: portal-rise 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .portal-phone .student-contact-card:nth-child(2) { animation-delay: 0.05s; }
+  .portal-phone .student-contact-card:nth-child(3) { animation-delay: 0.1s; }
+  .portal-phone .student-contact-card:nth-child(4) { animation-delay: 0.15s; }
+
+  .portal-drawer button,
+  .portal-drawer a {
+    transition: background-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .portal-drawer button:active,
+  .portal-drawer a:active {
+    transform: scale(0.98);
+  }
+
+  .portal-drawer a.portal-logout {
+    border: 1px solid rgba(248, 113, 113, 0.42);
+    background: rgba(220, 38, 38, 0.1);
+    color: #fecaca;
+  }
+
+  html[data-theme="light"] .portal-drawer a.portal-logout {
+    border-color: rgba(185, 28, 28, 0.35);
+    background: rgba(185, 28, 28, 0.08);
+    color: #b91c1c;
+  }
+}
+
+@keyframes portal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+  .portal-phone .student-space-sheet:not([hidden]),
+  .portal-phone .student-contact-card,
+  .portal-drawer button:active,
+  .portal-drawer a:active {
+    animation: none;
+    transform: none;
+  }
+}

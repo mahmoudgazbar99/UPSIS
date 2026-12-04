@@ -14,6 +14,7 @@ if ($cin === '') {
 
 $docxPath = null;
 $logoFile = null;
+$cachetFile = null;
 
 try {
     // 2. Requête SQL pour obtenir toutes les infos de l'étudiant
@@ -34,9 +35,9 @@ try {
     }
 
     // 3. Chemin vers le modèle Word
-    $templatePath = root_path('templates/template_inscription_3.docx');
+    $templatePath = root_path('templates/template_inscription_4.docx');
     if (!file_exists($templatePath)) {
-        exit('Erreur : Le modèle Word "templates/template_inscription_3.docx" est introuvable.');
+        exit('Erreur : Le modèle Word "templates/template_inscription_4.docx" est introuvable.');
     }
 
     // 4. Formate la date de naissance (au format jj/mm/aaaa si elle est stockée aaaa-mm-jj)
@@ -48,11 +49,14 @@ try {
 
     $institution = institution_brand();
     $logoFile = institution_logo_file();
+    $cachetFile = certificate_cachet_file();
     $niveau = (string) ($student['niveau_etude'] ?? $student['niveau'] ?? '');
     $programId = (int) ($student['id_program'] ?? 0);
     $programId = $programId > 0 ? $programId : null;
     $fileBase = 'Certificat_Inscription_' . preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $student['cin_passeport']);
     $docxPath = institution_copy_docx_template($templatePath);
+    $preview = ($_GET['preview'] ?? '') === '1';
+    $numero = certificate_allocate_number('inscription', !$preview);
     institution_replace_docx_placeholders($docxPath, [
         'nom' => (string) ($student['nom'] ?? ''),
         'prenom' => (string) ($student['prenom'] ?? ''),
@@ -68,9 +72,10 @@ try {
         'sec_generale' => $institution['sec_generale'],
         'establishment_ar' => institution_rtl_text($institution['establishment_ar']),
         'establishment_fr' => $institution['establishment_fr'],
+        'num_att' => institution_ltr_text((string) $numero),
     ]);
-
-    $preview = ($_GET['preview'] ?? '') === '1';
+    // ${num_att} filled above; extras = cachet only (avoid double number inject).
+    certificate_docx_apply_extras($docxPath, null, $cachetFile['path'] ?? null);
     $asPdf = !$preview && certificate_wants_pdf();
     certificate_send_generated_document($docxPath, $fileBase, $asPdf, $preview, true);
 
@@ -84,5 +89,8 @@ try {
     }
     if (is_array($logoFile) && !empty($logoFile['temporary']) && is_file($logoFile['path'])) {
         unlink($logoFile['path']);
+    }
+    if (is_array($cachetFile ?? null) && !empty($cachetFile['temporary']) && is_file($cachetFile['path'])) {
+        unlink($cachetFile['path']);
     }
 }

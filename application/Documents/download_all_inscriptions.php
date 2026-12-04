@@ -24,7 +24,7 @@ if (!defined('INSCRIPTION_EXPORT_AS_LIBRARY')) {
 require_admin();
 set_time_limit(300);
 
-$templatePath = root_path('templates/template_inscription_3.docx');
+$templatePath = root_path('templates/template_inscription_4.docx');
 if (!is_file($templatePath)) {
     http_response_code(500);
     exit('Erreur : le modèle d’inscription est introuvable.');
@@ -48,9 +48,11 @@ if (!mkdir($workDir, 0700, true) && !is_dir($workDir)) {
 
 $pdfPath = $workDir . DIRECTORY_SEPARATOR . 'Attestations_Inscription_Tous_Etudiants.pdf';
 $logoFile = null;
+$cachetFile = null;
 
 try {
     $logoFile = institution_logo_file();
+    $cachetFile = certificate_cachet_file();
     foreach ($students as $student) {
         $dateNaissance = '';
         if (!empty($student['date_naissance'])) {
@@ -69,6 +71,7 @@ try {
         $programId = (int) ($student['id_program'] ?? 0);
         $programId = $programId > 0 ? $programId : null;
         $niveau = (string) ($student['niveau_etude'] ?? $student['niveau'] ?? '');
+        $numero = certificate_allocate_number('inscription', true);
         institution_replace_docx_placeholders($docPath, [
             'nom' => repair_export_text((string) ($student['nom'] ?? '')),
             'prenom' => repair_export_text((string) ($student['prenom'] ?? '')),
@@ -84,7 +87,10 @@ try {
             'sec_generale' => $institution['sec_generale'],
             'establishment_ar' => institution_rtl_text($institution['establishment_ar']),
             'establishment_fr' => $institution['establishment_fr'],
+            'num_att' => institution_ltr_text((string) $numero),
         ]);
+        // ${num_att} filled above; extras = cachet only.
+        certificate_docx_apply_extras($docPath, null, $cachetFile['path'] ?? null);
 
         prepare_certificate_page($docPath);
     }
@@ -177,6 +183,9 @@ try {
     }
     if (is_array($logoFile) && !empty($logoFile['temporary']) && is_file($logoFile['path'])) {
         unlink($logoFile['path']);
+    }
+    if (is_array($cachetFile) && !empty($cachetFile['temporary']) && is_file($cachetFile['path'])) {
+        unlink($cachetFile['path']);
     }
 }
 }

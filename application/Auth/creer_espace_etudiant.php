@@ -19,12 +19,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = (string) ($_POST['password'] ?? '');
     $confirm = (string) ($_POST['password_confirm'] ?? '');
 
+    $policyError = password_policy_check_new($password, $confirm);
     if ($cin === '' || mb_strlen($cin) > 40 || $birth === '') {
         $error = 'Indiquez le CIN ou le passeport et la date de naissance du dossier d’inscription.';
-    } elseif (strlen($password) < 8 || strlen($password) > 72) {
-        $error = 'Le mot de passe doit contenir entre 8 et 72 caractères.';
-    } elseif (!hash_equals($password, $confirm)) {
-        $error = 'Les deux mots de passe ne correspondent pas.';
+    } elseif ($policyError !== null) {
+        $error = $policyError;
     } else {
         $createBucket = 'creer:' . strtolower($cin);
         if (auth_rate_limited($createBucket)) {
@@ -62,13 +61,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $generation = $pdo->prepare('SELECT auth_generation FROM etudiant_compte WHERE id_etudiant = ? LIMIT 1');
                     $generation->execute([(int) $student['id_etudiant']]);
                     $_SESSION['student_auth_generation'] = (int) $generation->fetchColumn();
+                    $_SESSION['last_activity'] = time();
                     audit_record(
                         'compte',
                         'creer',
                         'Création de l’espace étudiant de ' . trim($student['prenom'] . ' ' . $student['nom'])
                     );
                     flash('success', 'Votre espace étudiant est ouvert.');
-                    header('Location: dashboard.php');
+                    header('Location: dashboard');
                     exit;
             }
         } catch (PDOException $exception) {
@@ -85,11 +85,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Créer un espace étudiant | <?= e(institution_name_inline()) ?></title>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,650&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="assets/theme-tokens.css?v=1" rel="stylesheet">
+  <link href="assets/lenis.css?v=1" rel="stylesheet">
   <link href="assets/motion.css?v=3" rel="stylesheet">
-  <link href="assets/student-login.css?v=4" rel="stylesheet">
-  <link href="assets/student-theme.css?v=4" rel="stylesheet">
+  <link href="assets/student-theme.css?v=16" rel="stylesheet">
+  <link href="assets/student-login.css?v=8" rel="stylesheet">
 </head>
 <body class="student-gate">
   <main class="student-gate-card">
@@ -97,22 +98,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <h1>Créer mon espace</h1>
     <p class="student-gate-school">Réservé aux CIN déjà inscrits</p>
     <?php if ($error !== ''): ?><div class="alert" role="alert"><?= e($error) ?></div><?php endif; ?>
-    <form method="post" action="creer_espace_etudiant.php" autocomplete="off">
+    <form method="post" action="creer_espace_etudiant" autocomplete="off">
       <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
       <label for="cin">CIN / passeport</label>
       <input id="cin" name="cin" value="<?= e($cin) ?>" maxlength="40" required autofocus>
       <label for="date_naissance">Date de naissance</label>
       <input id="date_naissance" name="date_naissance" type="date" value="<?= e($birth) ?>" required>
       <label for="password">Mot de passe</label>
-      <input id="password" name="password" type="password" minlength="8" maxlength="72" required autocomplete="new-password">
+      <input id="password" name="password" type="password" minlength="<?= (int) password_policy_min_length() ?>" maxlength="72" required autocomplete="new-password">
       <label for="password_confirm">Confirmer le mot de passe</label>
-      <input id="password_confirm" name="password_confirm" type="password" minlength="8" maxlength="72" required autocomplete="new-password">
+      <input id="password_confirm" name="password_confirm" type="password" minlength="<?= (int) password_policy_min_length() ?>" maxlength="72" required autocomplete="new-password">
+      <p class="student-gate-hint"><?= e(password_policy_hint()) ?></p>
       <button type="submit">Créer mon espace</button>
     </form>
     <p class="student-gate-links">
       <a href="connexion_etudiant.php">Retour à la connexion</a>
     </p>
   </main>
+<script src="assets/lenis.min.js?v=1" defer></script>
+<script src="assets/lenis-init.js?v=1" defer></script>
 <script src="assets/motion.js?v=3" defer></script>
 </body>
 </html>

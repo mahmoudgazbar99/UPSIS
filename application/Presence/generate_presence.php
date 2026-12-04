@@ -24,7 +24,7 @@ if (!$student) {
     exit('Erreur : Étudiant introuvable dans la base de données.');
 }
 
-$templatePath = root_path('templates/template_presence_2.docx');
+$templatePath = root_path('templates/template_presence_3.docx');
 if (!is_file($templatePath)) {
     http_response_code(500);
     exit('Erreur : Le modèle Word de présence est introuvable.');
@@ -40,14 +40,18 @@ $currentYear = (int) date('Y');
 $fileBase = 'Attestation_Presence_' . preg_replace('/[^A-Za-z0-9_-]/', '_', (string) $student['cin_passeport']);
 $docxPath = null;
 $logoFile = null;
+$cachetFile = null;
 
 try {
     $institution = institution_brand();
     $logoFile = institution_logo_file();
+    $cachetFile = certificate_cachet_file();
     $niveau = (string) ($student['niveau_etude'] ?? $student['niveau'] ?? '');
     $programId = (int) ($student['id_program'] ?? 0);
     $programId = $programId > 0 ? $programId : null;
     $docxPath = institution_copy_docx_template($templatePath);
+    $preview = ($_GET['preview'] ?? '') === '1';
+    $numero = certificate_allocate_number('presence', !$preview);
     institution_replace_docx_placeholders($docxPath, [
         'annee_univ' => institution_ltr_text(($currentYear + 1) . '/' . $currentYear),
         'prenom_ar' => institution_rtl_text((string) ($student['prenom_ar'] ?? '')),
@@ -64,9 +68,11 @@ try {
         'sec_generale' => institution_rtl_text($institution['sec_generale_ar']),
         'establishment_ar' => institution_rtl_text($institution['establishment_ar']),
         'establishment_fr' => $institution['establishment_fr'],
+        'num_pres' => institution_ltr_text((string) $numero),
     ]);
 
-    $preview = ($_GET['preview'] ?? '') === '1';
+    // ${num_pres} filled above; extras = cachet only.
+    certificate_docx_apply_extras($docxPath, null, $cachetFile['path'] ?? null);
     $asPdf = !$preview && certificate_wants_pdf();
     certificate_send_generated_document($docxPath, $fileBase, $asPdf, $preview, true);
 } catch (Throwable $exception) {
@@ -79,5 +85,8 @@ try {
     }
     if (is_array($logoFile) && !empty($logoFile['temporary']) && is_file($logoFile['path'])) {
         unlink($logoFile['path']);
+    }
+    if (is_array($cachetFile) && !empty($cachetFile['temporary']) && is_file($cachetFile['path'])) {
+        unlink($cachetFile['path']);
     }
 }

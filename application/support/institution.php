@@ -11,7 +11,8 @@ const FORMULA_CREDIT_DEFAULT = 'moyenne >= 10 ? credit : 0';
 function institution_ensure(): void
 {
     static $ready = false;
-    if ($ready) {
+    if ($ready || app_schema_is_ready('institution')) {
+        $ready = true;
         return;
     }
     $ready = true;
@@ -79,6 +80,12 @@ function institution_ensure(): void
     $legacyName->execute(['university_name']);
     $insert->execute(['establishment_fr', (string) ($legacyName->fetchColumn() ?: INSTITUTION_NAME_DEFAULT)]);
     $insert->execute(['establishment_ar', '']);
+    app_schema_mark_ready('institution');
+}
+
+function institution_settings_cache_path(): string
+{
+    return storage_path('cache' . DIRECTORY_SEPARATOR . 'institution_settings.json');
 }
 
 function institution_settings(bool $refresh = false): array
@@ -86,6 +93,7 @@ function institution_settings(bool $refresh = false): array
     static $cache = null;
     if ($refresh) {
         $cache = null;
+        @unlink(institution_settings_cache_path());
     }
     if ($cache !== null) {
         return $cache;
@@ -103,12 +111,25 @@ function institution_settings(bool $refresh = false): array
         'formula_generale' => '',
         'formula_credit' => '',
     ];
+    $fileCache = institution_settings_cache_path();
+    if (!$refresh && is_file($fileCache) && (time() - (int) filemtime($fileCache)) < 120) {
+        $decoded = json_decode((string) file_get_contents($fileCache), true);
+        if (is_array($decoded)) {
+            $cache = array_merge($defaults, $decoded);
+            return $cache;
+        }
+    }
     try {
         institution_ensure();
         $rows = db()->query('SELECT setting_key, setting_value FROM system_settings')->fetchAll();
         foreach ($rows as $row) {
             $defaults[(string) $row['setting_key']] = (string) $row['setting_value'];
         }
+        $dir = dirname($fileCache);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        file_put_contents($fileCache, json_encode($defaults, JSON_UNESCAPED_UNICODE));
     } catch (Throwable $exception) {
         /* Keep the built-in identity if the database is unavailable. */
     }
@@ -166,15 +187,33 @@ function institution_logo_custom(): bool
 
 function institution_logo_src(): string
 {
+    // Root-relative, extensionless: .php image URLs get 308-canonicalized on Render
+    // and browsers often show a broken <img> instead of following that redirect.
     if (!institution_logo_custom()) {
-        return 'images/no_bg_logo.png?v=2';
+        return '/images/no_bg_logo.png?v=2';
+    }
+    static $cachedSrc = null;
+    if ($cachedSrc !== null) {
+        return $cachedSrc;
+    }
+    $stampPath = storage_path('cache' . DIRECTORY_SEPARATOR . 'institution_logo_stamp.txt');
+    if (is_file($stampPath) && (time() - (int) filemtime($stampPath)) < 300) {
+        $stamp = (int) trim((string) file_get_contents($stampPath));
+        $cachedSrc = '/brand_logo?v=' . max(1, $stamp);
+        return $cachedSrc;
     }
     try {
         $stamp = (int) db()->query("SELECT UNIX_TIMESTAMP(updated_at) FROM institution_logo WHERE asset_key = 'logo'")->fetchColumn();
+        $dir = dirname($stampPath);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        file_put_contents($stampPath, (string) max(1, $stamp));
     } catch (Throwable $exception) {
         $stamp = time();
     }
-    return 'brand_logo.php?v=' . max(1, $stamp);
+    $cachedSrc = '/brand_logo?v=' . max(1, $stamp);
+    return $cachedSrc;
 }
 
 function institution_logo_file(): array
@@ -731,15 +770,22 @@ function institution_docx_add_logo_content_type(ZipArchive $archive, string $ext
     }
 }
 
-function institution_docx_logo_drawing(DOMDocument $document, string $relationshipId, string $extension, array $imageInfo, int $drawingId): DOMElement
-{
+function institution_docx_logo_drawing(
+    DOMDocument $document,
+    string $relationshipId,
+    string $extension,
+    array $imageInfo,
+    int $drawingId,
+    ?int $maxWidthEmus = null,
+    ?int $maxHeightEmus = null
+): DOMElement {
     $wordNs = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
     $wpNs = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
     $aNs = 'http://schemas.openxmlformats.org/drawingml/2006/main';
     $picNs = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
     $relNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-    $maxWidth = 1_371_600;
-    $maxHeight = 1_371_600;
+    $maxWidth = $maxWidthEmus ?? 1_371_600;
+    $maxHeight = $maxHeightEmus ?? 1_371_600;
     $ratio = min($maxWidth / max(1, (int) $imageInfo[0]), $maxHeight / max(1, (int) $imageInfo[1]));
     $width = max(1, (int) round((int) $imageInfo[0] * $ratio));
     $height = max(1, (int) round((int) $imageInfo[1] * $ratio));

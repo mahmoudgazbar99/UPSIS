@@ -11,6 +11,90 @@ $student = null;
 $groups = [];
 $error = '';
 
+if (($_GET['ajax'] ?? '') === 'group_students') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    $groupId = filter_input(INPUT_GET, 'id_groupe', FILTER_VALIDATE_INT) ?: 0;
+    if ($groupId <= 0) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Groupe invalide.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    try {
+        $groupMeta = db()->prepare(
+            'SELECT id_groupe, semestre, type_groupe, numero
+             FROM groupe
+             WHERE id_groupe = ? AND type_groupe = "Cours"
+             LIMIT 1'
+        );
+        $groupMeta->execute([$groupId]);
+        $meta = $groupMeta->fetch();
+        if (!$meta) {
+            http_response_code(404);
+            echo json_encode(['ok' => false, 'error' => 'Groupe Cours introuvable.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $studentsQuery = db()->prepare(
+            'SELECT e.num_inscription, e.nom, e.prenom, e.cin_passeport,
+                    (
+                        SELECT CASE
+                            WHEN parent.numero IS NOT NULL
+                                THEN CONCAT("Cours ", parent.numero, " · TD ", ((td.numero - 1) % 2) + 1)
+                            ELSE CONCAT("TD ", td.numero)
+                        END
+                        FROM groupe_etudiant ge_td
+                        JOIN groupe td ON td.id_groupe = ge_td.id_groupe
+                            AND td.type_groupe = "TD"
+                            AND td.semestre = g.semestre
+                        LEFT JOIN groupe parent ON parent.id_groupe = td.id_groupe_parent
+                        WHERE ge_td.id_etudiant = e.id_etudiant
+                        ORDER BY td.numero
+                        LIMIT 1
+                    ) AS groupe_td,
+                    (
+                        SELECT CONCAT("TP ", tp.numero)
+                        FROM groupe_etudiant ge_tp
+                        JOIN groupe tp ON tp.id_groupe = ge_tp.id_groupe
+                            AND tp.type_groupe = "TP"
+                            AND tp.semestre = g.semestre
+                        WHERE ge_tp.id_etudiant = e.id_etudiant
+                        ORDER BY tp.numero
+                        LIMIT 1
+                    ) AS groupe_tp
+             FROM groupe_etudiant ge
+             JOIN etudiant e ON e.id_etudiant = ge.id_etudiant
+             JOIN groupe g ON g.id_groupe = ge.id_groupe
+             WHERE ge.id_groupe = ?
+             ORDER BY e.nom, e.prenom, e.num_inscription'
+        );
+        $studentsQuery->execute([$groupId]);
+        $rows = $studentsQuery->fetchAll();
+        echo json_encode([
+            'ok' => true,
+            'group' => [
+                'id_groupe' => (int) $meta['id_groupe'],
+                'semestre' => (string) $meta['semestre'],
+                'numero' => (int) $meta['numero'],
+                'label' => 'Groupe ' . (int) $meta['numero'] . ' · ' . (string) $meta['semestre'],
+            ],
+            'students' => array_map(static function (array $row): array {
+                return [
+                    'num_inscription' => (string) ($row['num_inscription'] ?? ''),
+                    'nom' => (string) ($row['nom'] ?? ''),
+                    'prenom' => (string) ($row['prenom'] ?? ''),
+                    'cin_passeport' => (string) ($row['cin_passeport'] ?? ''),
+                    'groupe_td' => (string) ($row['groupe_td'] ?? ''),
+                    'groupe_tp' => (string) ($row['groupe_tp'] ?? ''),
+                ];
+            }, $rows),
+        ], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $exception) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'error' => 'Impossible de charger les étudiants.'], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'change_group') {
     verify_csrf();
     $studentId = filter_input(INPUT_POST, 'id_etudiant', FILTER_VALIDATE_INT) ?: 0;
@@ -69,6 +153,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'chang
                    AND old_group.type_groupe IN ("Cours", "TD")'
             );
             $remove->execute([$studentId, $targetGroup['semestre']]);
+            group_assert_can_add($pdo, $courseGroupId);
+            group_assert_can_add($pdo, $tdGroupId);
             $attach = $pdo->prepare('INSERT INTO groupe_etudiant (id_groupe, id_etudiant) VALUES (?, ?)');
             $attach->execute([$courseGroupId, $studentId]);
             $attach->execute([$tdGroupId, $studentId]);
@@ -133,7 +219,7 @@ $availableGroups = db()->query(
               FIELD(g.type_groupe, "Cours", "TD"), g.numero'
 )->fetchAll();
 $courseGroups = db()->query(
-    'SELECT g.semestre, g.numero, g.capacite,
+    'SELECT g.id_groupe, g.semestre, g.numero, g.capacite,
             (SELECT COUNT(*) FROM groupe_etudiant members WHERE members.id_groupe = g.id_groupe) AS effectif
      FROM groupe g
      WHERE g.type_groupe = "Cours"
@@ -174,7 +260,7 @@ $courseGroups = db()->query(
       <input type="hidden" name="action" value="change_group">
       <div class="col-md-5">
         <label class="form-label" for="id_etudiant">Étudiant</label>
-        <select class="form-select" id="id_etudiant" name="id_etudiant" required>
+        <select class="form-select" id="id_etudiant" name="id_etudiant" required data-app-list-prompt data-app-list-title="Choisir un étudiant" data-app-list-search="Nom ou CIN…" data-app-list-placeholder="Choisir un étudiant…">
           <option value="">Choisir un étudiant</option>
           <?php foreach (db()->query('SELECT id_etudiant, nom, prenom, cin_passeport FROM etudiant ORDER BY nom, prenom') as $option): ?>
             <option value="<?= (int) $option['id_etudiant'] ?>"><?= e($option['nom'] . ' ' . $option['prenom'] . ' — ' . $option['cin_passeport']) ?></option>
@@ -183,7 +269,7 @@ $courseGroups = db()->query(
       </div>
       <div class="col-md-5">
         <label class="form-label" for="id_groupe">Groupe</label>
-        <select class="form-select" id="id_groupe" name="id_groupe" required>
+        <select class="form-select" id="id_groupe" name="id_groupe" required data-app-list-prompt data-app-list-title="Choisir un groupe" data-app-list-search="Semestre ou numéro…" data-app-list-placeholder="Choisir un groupe…">
           <option value="">Choisir un groupe</option>
           <?php foreach ($availableGroups as $option): ?>
             <option value="<?= (int) $option['id_groupe'] ?>">
@@ -208,11 +294,29 @@ $courseGroups = db()->query(
         <thead><tr><th>Semestre</th><th>Groupe</th><th>Nombre actuel d’étudiants</th><th>Capacité de référence</th></tr></thead>
         <tbody>
         <?php foreach ($courseGroups as $courseGroup): ?>
-          <tr>
+          <?php
+            $courseEffectif = (int) $courseGroup['effectif'];
+            $courseCapacite = (int) $courseGroup['capacite'];
+            $courseOver = $courseEffectif > $courseCapacite;
+          ?>
+          <tr class="<?= $courseOver ? 'table-warning' : '' ?>">
             <td><?= e($courseGroup['semestre']) ?></td>
-            <td><strong>Groupe <?= (int) $courseGroup['numero'] ?></strong></td>
-            <td><?= (int) $courseGroup['effectif'] ?> étudiant<?= (int) $courseGroup['effectif'] > 1 ? 's' : '' ?></td>
-            <td><?= (int) $courseGroup['capacite'] ?> étudiants</td>
+            <td>
+              <button
+                type="button"
+                class="group-roster-chip"
+                data-group-id="<?= (int) $courseGroup['id_groupe'] ?>"
+                data-group-label="Groupe <?= (int) $courseGroup['numero'] ?> · <?= e((string) $courseGroup['semestre']) ?>"
+              >
+                <span class="group-roster-chip-label">Groupe <?= (int) $courseGroup['numero'] ?></span>
+                <span class="group-roster-chip-hint" aria-hidden="true">voir</span>
+              </button>
+            </td>
+            <td>
+              <?= $courseEffectif ?> étudiant<?= $courseEffectif > 1 ? 's' : '' ?>
+              <?php if ($courseOver): ?><br><small class="text-warning">Dépassement du plafond</small><?php endif; ?>
+            </td>
+            <td><?= $courseCapacite ?> étudiants</td>
           </tr>
         <?php endforeach; ?>
         <?php if (!$courseGroups): ?><tr><td colspan="4" class="text-center text-secondary py-4">Aucun groupe Cours disponible.</td></tr><?php endif; ?>
@@ -221,6 +325,292 @@ $courseGroups = db()->query(
     </div>
   </div>
 </div>
+
+<dialog class="group-roster-dialog" data-group-roster-dialog aria-labelledby="groupRosterTitle">
+  <div class="group-roster-panel app-card">
+    <header class="group-roster-titlebar" aria-hidden="true">
+      <div class="group-roster-traffic">
+        <button type="button" class="group-roster-dot group-roster-dot-close" data-group-roster-close tabindex="-1" aria-hidden="true"></button>
+        <span class="group-roster-dot group-roster-dot-min" aria-hidden="true"></span>
+        <span class="group-roster-dot group-roster-dot-max" aria-hidden="true"></span>
+      </div>
+      <p class="group-roster-titlebar-label" data-group-roster-titlebar>Liste du groupe</p>
+    </header>
+    <div class="group-roster-panel-head">
+      <div>
+        <p class="eyebrow mb-1">Liste du groupe</p>
+        <h2 class="h4 mb-0" id="groupRosterTitle" data-group-roster-title>Étudiants du groupe</h2>
+        <p class="text-secondary small mb-0 mt-1" data-group-roster-meta>Chargement…</p>
+      </div>
+      <button type="button" class="btn btn-outline-secondary btn-sm group-roster-close-btn" data-group-roster-close aria-label="Fermer">Fermer</button>
+    </div>
+    <div class="group-roster-panel-body">
+      <div class="app-skeleton-stage group-roster-skeleton" data-group-roster-skeleton aria-busy="true" aria-label="Chargement de la liste">
+        <div class="sk-card">
+          <span class="sk sk-line is-mid"></span>
+          <span class="sk sk-line is-short"></span>
+        </div>
+        <?php for ($sk = 0; $sk < 7; $sk++): ?>
+        <div class="sk-row group-roster-sk-row">
+          <span class="sk sk-line" style="width:14%"></span>
+          <span class="sk sk-line" style="width:18%"></span>
+          <span class="sk sk-line" style="width:16%"></span>
+          <span class="sk sk-line" style="width:16%"></span>
+          <span class="sk sk-line is-mid" style="width:18%"></span>
+          <span class="sk sk-line is-short" style="width:12%"></span>
+        </div>
+        <?php endfor; ?>
+      </div>
+      <div class="table-responsive group-roster-table-wrap" data-group-roster-table hidden>
+        <table class="table table-dark table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>N° inscription</th>
+              <th>Nom</th>
+              <th>Prénom</th>
+              <th>CIN / passeport</th>
+              <th>Groupe TD</th>
+              <th>Groupe TP</th>
+            </tr>
+          </thead>
+          <tbody data-group-roster-body></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<style>
+.group-roster-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.15rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--app-accent, #14b8a6) 45%, transparent);
+  background: color-mix(in srgb, var(--app-accent, #14b8a6) 14%, transparent);
+  color: var(--app-text, #e6e1e5);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  box-shadow: var(--ux-elev-1, 0 1px 3px 1px rgba(0, 0, 0, 0.12));
+}
+.group-roster-chip:hover,
+.group-roster-chip:focus-visible {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--app-accent, #14b8a6) 24%, transparent);
+  border-color: color-mix(in srgb, var(--app-accent, #14b8a6) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent, #14b8a6) 18%, transparent),
+    var(--ux-elev-4, 0 4px 5px 0 rgba(0, 0, 0, 0.14));
+  outline: none;
+}
+.group-roster-chip-hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--app-accent, #2dd4bf);
+  opacity: 0.9;
+}
+.group-roster-dialog {
+  border: 0;
+  padding: 0;
+  max-width: min(72rem, calc(100vw - 1.5rem));
+  width: min(72rem, calc(100vw - 1.5rem));
+  background: transparent;
+  color: inherit;
+}
+.group-roster-dialog::backdrop {
+  background: rgba(3, 7, 14, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.group-roster-panel {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 1.15rem;
+  border: 1px solid var(--app-border, rgba(255, 255, 255, 0.14));
+  background: var(--app-surface-strong, #1e1e1e);
+  box-shadow: var(--ux-elev-24, 0 24px 38px 3px rgba(0, 0, 0, 0.18));
+}
+.group-roster-titlebar {
+  display: none;
+}
+.group-roster-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem 0.95rem;
+  border-bottom: 1px solid var(--app-border, rgba(255, 255, 255, 0.12));
+}
+.group-roster-panel-body {
+  max-height: min(68vh, 38rem);
+  overflow: auto;
+  padding: 0;
+}
+.group-roster-skeleton {
+  min-height: 16rem;
+  padding: 1rem 1.15rem 1.2rem;
+}
+.group-roster-sk-row {
+  padding: 0.35rem 0;
+}
+.group-roster-table-wrap[hidden],
+.group-roster-skeleton[hidden] {
+  display: none !important;
+}
+.group-roster-table-wrap.is-ready {
+  animation: sk-fade 0.3s ease;
+}
+body.theme-light .group-roster-chip {
+  color: var(--app-text, #1d1b20);
+}
+body.theme-light .group-roster-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+@media (max-width: 640px) {
+  .group-roster-panel-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .group-roster-sk-row {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-roster-table-wrap.is-ready {
+    animation: none;
+  }
+}
+</style>
+<script>
+(function () {
+  function boot() {
+    var dialog = document.querySelector('[data-group-roster-dialog]');
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    var titleEl = dialog.querySelector('[data-group-roster-title]');
+    var titlebarEl = dialog.querySelector('[data-group-roster-titlebar]');
+    var metaEl = dialog.querySelector('[data-group-roster-meta]');
+    var bodyEl = dialog.querySelector('[data-group-roster-body]');
+    var skeletonEl = dialog.querySelector('[data-group-roster-skeleton]');
+    var tableWrap = dialog.querySelector('[data-group-roster-table]');
+    var closeBtns = dialog.querySelectorAll('[data-group-roster-close]');
+    var requestId = 0;
+    var embed = <?= app_is_embedded() ? "'1'" : "''" ?>;
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showSkeleton(message) {
+      if (metaEl) metaEl.textContent = message || 'Chargement des étudiants…';
+      if (skeletonEl) skeletonEl.hidden = false;
+      if (tableWrap) {
+        tableWrap.hidden = true;
+        tableWrap.classList.remove('is-ready');
+      }
+      if (bodyEl) bodyEl.innerHTML = '';
+    }
+
+    function showError(message) {
+      if (metaEl) metaEl.textContent = message || 'Impossible de charger les étudiants.';
+      if (skeletonEl) skeletonEl.hidden = true;
+      if (tableWrap) {
+        tableWrap.hidden = false;
+        tableWrap.classList.add('is-ready');
+      }
+      if (bodyEl) {
+        bodyEl.innerHTML = '<tr><td colspan="6" class="text-center text-secondary py-4">' + escapeHtml(message || 'Impossible de charger les étudiants.') + '</td></tr>';
+      }
+    }
+
+    function renderRows(students, label) {
+      if (metaEl) {
+        metaEl.textContent = students.length + ' étudiant(s) — ' + label;
+      }
+      if (skeletonEl) skeletonEl.hidden = true;
+      if (tableWrap) {
+        tableWrap.hidden = false;
+        tableWrap.classList.add('is-ready');
+      }
+      if (!bodyEl) return;
+      if (!students.length) {
+        bodyEl.innerHTML = '<tr><td colspan="6" class="text-center text-secondary py-4">Aucun étudiant dans ce groupe.</td></tr>';
+        return;
+      }
+      bodyEl.innerHTML = students.map(function (row) {
+        return '<tr>'
+          + '<td>' + escapeHtml(row.num_inscription || '—') + '</td>'
+          + '<td>' + escapeHtml(row.nom || '—') + '</td>'
+          + '<td>' + escapeHtml(row.prenom || '—') + '</td>'
+          + '<td>' + escapeHtml(row.cin_passeport || '—') + '</td>'
+          + '<td>' + escapeHtml(row.groupe_td || '—') + '</td>'
+          + '<td>' + escapeHtml(row.groupe_tp || '—') + '</td>'
+          + '</tr>';
+      }).join('');
+    }
+
+    function openGroup(groupId, label) {
+      var current = ++requestId;
+      if (titleEl) titleEl.textContent = label;
+      if (titlebarEl) titlebarEl.textContent = label;
+      showSkeleton('Chargement des étudiants…');
+      dialog.showModal();
+      var url = 'groupes.php?ajax=group_students&id_groupe=' + encodeURIComponent(groupId);
+      if (embed === '1') url += '&embed=1';
+      fetch(url, {
+        headers: { 'Accept': 'application/json' },
+        credentials: 'same-origin'
+      }).then(function (response) {
+        return response.json().then(function (payload) {
+          return { ok: response.ok, payload: payload };
+        });
+      }).then(function (result) {
+        if (current !== requestId) return;
+        if (!result.ok || !result.payload || !result.payload.ok) {
+          showError((result.payload && result.payload.error) || 'Impossible de charger les étudiants.');
+          return;
+        }
+        renderRows(result.payload.students || [], label);
+      }).catch(function () {
+        if (current !== requestId) return;
+        showError('Impossible de charger les étudiants.');
+      });
+    }
+
+    document.querySelectorAll('.group-roster-chip').forEach(function (button) {
+      button.addEventListener('click', function () {
+        openGroup(button.getAttribute('data-group-id') || '', button.getAttribute('data-group-label') || 'Groupe');
+      });
+    });
+
+    closeBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        dialog.close();
+      });
+    });
+
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
 
 <?php if ($student): ?>
 <div class="card app-card mb-4">

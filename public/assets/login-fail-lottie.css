@@ -1,0 +1,28 @@
+.login-fail-lottie-slot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin: 0.55rem 0 0.35rem;
+  min-height: 5.5rem;
+}
+
+.login-fail-lottie {
+  width: min(148px, 48vw);
+  height: min(148px, 48vw);
+}
+
+.student-gate .login-fail-lottie-slot {
+  margin: 0.65rem 0 0.2rem;
+  min-height: 5.2rem;
+}
+
+.student-gate .login-fail-lottie {
+  width: min(132px, 44vw);
+  height: min(132px, 44vw);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-fail-lottie-slot {
+    display: none;
+  }
+}

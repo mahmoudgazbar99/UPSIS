@@ -84,7 +84,7 @@ function macos_dock(): void {
             <?php if (is_admin() || is_scolarite()): ?>
             <a class="macos-dock-item" href="inscription.php?embed=1" target="dashboard-content" data-dock="enroll" title="Inscrire" aria-label="Inscrire"><?= $icon('<path d="M12 5v14M5 12h14"/><circle cx="12" cy="12" r="9"/>') ?></a>
             <?php endif; ?>
-            <?php if (is_teacher()): ?>
+            <?php if (is_admin() || is_teacher()): ?>
             <button type="button" class="macos-dock-item" data-dock="courses" data-course-finder-open title="Cours" aria-label="Ouvrir le dossier des cours" aria-haspopup="dialog" aria-controls="courseFinderWindow"><?= $icon('<path d="M3.5 8.2A2.2 2.2 0 0 1 5.7 6h3.1l1.6 1.8h7.9A2.2 2.2 0 0 1 20.5 10v7.2a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2z"/>') ?></button>
             <?php endif; ?>
             <?php if (is_admin() || is_teacher()): ?>
@@ -100,7 +100,7 @@ function macos_dock(): void {
             <a class="macos-dock-item" href="changer_mot_de_passe.php?embed=1" target="dashboard-content" data-dock="settings" title="Réglages" aria-label="Réglages"><?= $icon('<circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.2 6.2l1.4 1.4M16.4 16.4l1.4 1.4M17.8 6.2l-1.4 1.4M7.6 16.4 6.2 17.8"/>') ?></a>
             <?php endif; ?>
         </nav>
-        <?php if (is_teacher()): ?>
+        <?php if (is_admin() || is_teacher()): ?>
         <div class="course-finder-layer no-print" id="courseFinderLayer" data-csrf="<?= e(csrf_token()) ?>" hidden>
             <div class="course-finder-window" id="courseFinderWindow" role="dialog" aria-modal="true" aria-labelledby="courseFinderTitle">
                 <header class="course-finder-titlebar">
@@ -125,6 +125,9 @@ function macos_dock(): void {
                 <div class="course-finder-menu" data-course-finder-menu hidden role="menu"></div>
                 <form class="course-finder-sheet" data-course-finder-sheet hidden>
                     <p data-course-finder-sheet-text></p>
+                    <label data-course-finder-teacher-label hidden>Enseignant
+                        <select data-course-finder-teacher></select>
+                    </label>
                     <label data-course-finder-subject-label hidden>Matière
                         <select data-course-finder-subject></select>
                     </label>
@@ -146,7 +149,7 @@ function macos_dock(): void {
                 <ul data-macos-command-list></ul>
             </div>
         </div>
-        <?php if (is_teacher()): ?>
+        <?php if (is_admin() || is_teacher()): ?>
         <script>
         (function () {
             var openButton = document.querySelector('[data-course-finder-open]');
@@ -157,6 +160,7 @@ function macos_dock(): void {
             if (!openButton || !layer || !body || !title || !back) return;
             var courses = null;
             var subjects = [];
+            var teachers = [];
             var stack = [];
             var loading = false;
             var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -186,7 +190,7 @@ function macos_dock(): void {
                 body.replaceChildren();
                 body.classList.remove('is-opening');
                 if (!courses) {
-                    body.appendChild(message('Chargement des dossiers…'));
+                    body.appendChild(courseSkeleton());
                     return;
                 }
                 if (!folders.length && !files.length) {
@@ -201,6 +205,30 @@ function macos_dock(): void {
                 if (!reduced) {
                     window.requestAnimationFrame(function () { body.classList.add('is-opening'); });
                 }
+            }
+            function courseSkeleton() {
+                var wrap = document.createElement('div');
+                wrap.className = 'app-skeleton-stage';
+                wrap.setAttribute('aria-busy', 'true');
+                wrap.setAttribute('aria-label', 'Chargement des dossiers');
+                for (var i = 0; i < 4; i++) {
+                    var row = document.createElement('div');
+                    row.className = 'sk-row';
+                    var avatar = document.createElement('span');
+                    avatar.className = 'sk sk-avatar';
+                    var copy = document.createElement('div');
+                    copy.style.flex = '1';
+                    var a = document.createElement('span');
+                    a.className = 'sk sk-line';
+                    var b = document.createElement('span');
+                    b.className = 'sk sk-line is-short';
+                    copy.appendChild(a);
+                    copy.appendChild(b);
+                    row.appendChild(avatar);
+                    row.appendChild(copy);
+                    wrap.appendChild(row);
+                }
+                return wrap;
             }
             function message(text) {
                 var p = document.createElement('p');
@@ -314,6 +342,7 @@ function macos_dock(): void {
                         .then(function (data) {
                             courses = data && data.courses ? data.courses : [];
                             subjects = data && data.subjects ? data.subjects : [];
+                            teachers = data && data.teachers ? data.teachers : [];
                             stack = [];
                             render();
                         })
@@ -332,6 +361,8 @@ function macos_dock(): void {
             var sheetLabel = document.querySelector('[data-course-finder-sheet-label]');
             var subjectLabel = document.querySelector('[data-course-finder-subject-label]');
             var subjectSelect = document.querySelector('[data-course-finder-subject]');
+            var teacherLabel = document.querySelector('[data-course-finder-teacher-label]');
+            var teacherSelect = document.querySelector('[data-course-finder-teacher]');
             var newCourse = document.querySelector('[data-course-finder-course]');
             var newFolder = document.querySelector('[data-course-finder-new]');
             var addFiles = document.querySelector('[data-course-finder-add]');
@@ -363,12 +394,27 @@ function macos_dock(): void {
                 var keep = fields.action === 'create_course' ? [] : pathIds();
                 setStatus('Enregistrement…');
                 layer.setAttribute('aria-busy', 'true');
-                return fetch('mes_cours.php', { method: 'POST', body: form, credentials: 'same-origin', cache: 'no-store' })
-                    .then(function (response) { return response.json(); })
+                return fetch('mes_cours.php', { method: 'POST', body: form, credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+                    .then(function (response) {
+                        return response.text().then(function (text) {
+                            var data = null;
+                            if (text) {
+                                try { data = JSON.parse(text); } catch (parseError) {
+                                    throw new Error(response.ok ? 'Réponse invalide du serveur.' : 'Action impossible (HTTP ' + response.status + ').');
+                                }
+                            }
+                            if (!response.ok) {
+                                throw new Error((data && data.message) ? data.message : 'Action impossible (HTTP ' + response.status + ').');
+                            }
+                            if (!data) throw new Error('Réponse vide du serveur.');
+                            return data;
+                        });
+                    })
                     .then(function (data) {
                         if (data && data.courses) {
                             courses = data.courses;
                             if (data.subjects) subjects = data.subjects;
+                            if (data.teachers) teachers = data.teachers;
                             restorePath(keep);
                             render();
                         }
@@ -390,6 +436,23 @@ function macos_dock(): void {
                 sheet.hidden = true;
                 sheetMode = null;
             }
+            function teacherSubjectIds() {
+                if (!teacherSelect || !teachers.length) return null;
+                var chosen = teachers.filter(function (teacher) { return String(teacher.id) === teacherSelect.value; })[0];
+                return chosen && chosen.subjects ? chosen.subjects.map(String) : [];
+            }
+            function fillSubjects() {
+                if (!subjectSelect) return;
+                var allowed = teacherSubjectIds();
+                subjectSelect.replaceChildren();
+                subjects.forEach(function (subject) {
+                    if (allowed && allowed.indexOf(String(subject.id)) === -1) return;
+                    var option = document.createElement('option');
+                    option.value = String(subject.id);
+                    option.textContent = subject.label;
+                    subjectSelect.appendChild(option);
+                });
+            }
             function openSheet(mode, entry, isFolder) {
                 hideMenu();
                 sheetMode = { mode: mode, entry: entry, isFolder: isFolder };
@@ -399,16 +462,18 @@ function macos_dock(): void {
                     ? 'Supprimer « ' + (entry.name || 'cet élément') + ' » ? Cette action est définitive.'
                     : (creatingCourse ? 'Nom du nouveau cours' : (mode === 'create' ? 'Nom du nouveau dossier' : 'Nouveau nom'));
                 sheetLabel.hidden = removing;
-                if (subjectLabel) subjectLabel.hidden = !creatingCourse;
-                if (creatingCourse && subjectSelect) {
-                    subjectSelect.replaceChildren();
-                    subjects.forEach(function (subject) {
+                if (teacherLabel) teacherLabel.hidden = !(creatingCourse && teachers.length);
+                if (creatingCourse && teacherSelect && teachers.length) {
+                    teacherSelect.replaceChildren();
+                    teachers.forEach(function (teacher) {
                         var option = document.createElement('option');
-                        option.value = String(subject.id);
-                        option.textContent = subject.label;
-                        subjectSelect.appendChild(option);
+                        option.value = String(teacher.id);
+                        option.textContent = teacher.label;
+                        teacherSelect.appendChild(option);
                     });
                 }
+                if (subjectLabel) subjectLabel.hidden = !creatingCourse;
+                if (creatingCourse) fillSubjects();
                 sheetName.value = mode === 'rename' ? (entry.name || '').replace(/\.pdf$/i, '') : '';
                 sheet.querySelector('[data-course-finder-sheet-ok]').textContent = removing ? 'Supprimer' : 'Enregistrer';
                 sheet.hidden = false;
@@ -504,6 +569,7 @@ function macos_dock(): void {
                     .then(function (data) {
                         courses = data && data.courses ? data.courses : [];
                         subjects = data && data.subjects ? data.subjects : [];
+                        teachers = data && data.teachers ? data.teachers : [];
                         restorePath(keep);
                         render();
                         setStatus('Dossiers à jour.');
@@ -527,6 +593,7 @@ function macos_dock(): void {
                 menu.style.top = Math.max(8, Math.min(event.clientY, window.innerHeight - bounds.height - 8)) + 'px';
                 if (!reduced) window.requestAnimationFrame(function () { menu.classList.add('is-in'); });
             }
+            if (teacherSelect) teacherSelect.addEventListener('change', fillSubjects);
             if (newCourse) newCourse.addEventListener('click', function () {
                 if (!subjects.length) {
                     setStatus('Aucune matière ne vous est affectée. Le cours ne peut pas être créé.');
@@ -589,7 +656,9 @@ function macos_dock(): void {
                         : { action: 'delete_file', id_fichier: String(entry.id) });
                 } else if (sheetMode.mode === 'course') {
                     if (!name || !subjectSelect || !subjectSelect.value) return;
-                    postFinder({ action: 'create_course', id_mat: subjectSelect.value, nom: name });
+                    var courseFields = { action: 'create_course', id_mat: subjectSelect.value, nom: name };
+                    if (teacherSelect && teacherSelect.value) courseFields.id_enseignant = teacherSelect.value;
+                    postFinder(courseFields);
                 } else if (sheetMode.mode === 'create') {
                     if (!name) return;
                     postFinder({ action: 'create_folder', id_parent: String(entry.id), nom: name });
@@ -646,11 +715,17 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
         <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
         <link href="assets/theme-tokens.css?v=1" rel="stylesheet">
+        <link href="assets/lenis.css?v=1" rel="stylesheet">
         <link href="assets/motion.css?v=3" rel="stylesheet">
-        <link href="assets/style.css?v=91" rel="stylesheet">
-        <link href="assets/institut.css?v=3" rel="stylesheet">
-        <link href="assets/macos.css?v=51" rel="stylesheet">
-        <link href="assets/clarity.css?v=19" rel="stylesheet">
+        <link href="assets/style.css?v=99" rel="stylesheet">
+        <link href="assets/institut.css?v=4" rel="stylesheet">
+        <link href="assets/clarity.css?v=27" rel="stylesheet">
+        <link href="assets/skeleton.css?v=3" rel="stylesheet">
+        <link href="assets/app-list-prompt.css?v=4" rel="stylesheet">
+        <link href="assets/app-theme-wipe.css?v=2" rel="stylesheet">
+        <link href="assets/lw-theme-toggle.css?v=1" rel="stylesheet">
+        <link href="assets/original-theme.css?v=26" rel="stylesheet">
+        <link href="assets/course-finder.css?v=1" rel="stylesheet">
         <?php if ($pageStylesheet !== ''): ?><link href="<?= e($pageStylesheet) ?>" rel="stylesheet"><?php endif; ?>
         <script>
         (function () {
@@ -662,21 +737,34 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
                 var style = localStorage.getItem(styleKey);
                 var accountScope = themeScope.slice(0, Math.max(themeScope.lastIndexOf(':'), 0));
                 if (!theme) {
-                    theme = localStorage.getItem('app-theme:' + accountScope) || localStorage.getItem('app-theme') || 'dark';
+                    theme = localStorage.getItem('app-theme:' + accountScope)
+                        || localStorage.getItem('app-theme')
+                        || localStorage.getItem('webapp-theme')
+                        || localStorage.getItem('landing-theme')
+                        || 'dark';
                     localStorage.setItem(themeKey, theme);
                 }
                 if (!style) {
                     style = localStorage.getItem('app-style:' + accountScope) || localStorage.getItem('app-style') || 'original';
                     localStorage.setItem(styleKey, style);
                 }
-                if (style === 'alternate' || style === 'atlas') style = 'original';
-                if (style !== 'glass' && style !== 'macos' && style !== 'institut' && style !== 'clarity') style = 'original';
+                if (style === 'alternate' || style === 'atlas' || style === 'glass') style = 'original';
+                if (style === 'macos' || style === 'mac' || style === 'mac-os') style = 'clarity';
+                if (style !== 'institut' && style !== 'clarity') style = 'original';
+                /* Phone: lock to Original only (desktop keeps saved style). */
+                if (window.matchMedia && window.matchMedia('(max-width: 991.98px)').matches) {
+                    style = 'original';
+                    document.documentElement.classList.add('phone-style-lock');
+                } else if (localStorage.getItem(styleKey) !== style) {
+                    localStorage.setItem(styleKey, style);
+                }
                 document.documentElement.classList.add('theme-boot');
                 document.documentElement.dataset.appTheme = theme === 'light' ? 'light' : 'dark';
                 document.documentElement.dataset.appStyle = style;
                 document.documentElement.dataset.themeScope = themeScope;
                 document.documentElement.setAttribute('data-bs-theme', theme === 'light' ? 'light' : 'dark');
-                if (localStorage.getItem(styleKey) === 'alternate' || localStorage.getItem(styleKey) === 'atlas') localStorage.setItem(styleKey, 'original');
+                if (localStorage.getItem(styleKey) === 'alternate' || localStorage.getItem(styleKey) === 'atlas' || localStorage.getItem(styleKey) === 'glass') localStorage.setItem(styleKey, 'original');
+                if (localStorage.getItem(styleKey) === 'macos' || localStorage.getItem(styleKey) === 'mac' || localStorage.getItem(styleKey) === 'mac-os') localStorage.setItem(styleKey, 'clarity');
             } catch (error) {}
         })();
         </script>
@@ -687,14 +775,16 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
             var body = document.body;
             var theme = document.documentElement.dataset.appTheme || 'dark';
             var style = document.documentElement.dataset.appStyle || 'original';
+            if (window.matchMedia && window.matchMedia('(max-width: 991.98px)').matches) {
+                style = 'original';
+                document.documentElement.classList.add('phone-style-lock');
+            }
             body.classList.toggle('theme-light', theme === 'light');
             body.classList.toggle('theme-dark', theme !== 'light');
-            body.classList.remove('theme-alternate');
-            body.classList.remove('theme-atlas');
-            body.classList.toggle('theme-glass', style === 'glass');
-            body.classList.toggle('theme-macos', style === 'macos');
+            body.classList.remove('theme-alternate', 'theme-atlas', 'theme-glass', 'theme-macos');
             body.classList.toggle('theme-clarity', style === 'clarity');
             body.classList.toggle('theme-institut', style === 'institut');
+            body.classList.toggle('theme-original', style === 'original');
             document.documentElement.setAttribute('data-bs-theme', theme === 'light' ? 'light' : 'dark');
         })();
         </script>
@@ -718,14 +808,14 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
                         <button type="button" class="macos-dot macos-dot-min" data-macos-action="minimize" aria-label="Réduire la fenêtre" title="Réduire"></button>
                         <button type="button" class="macos-dot macos-dot-max" data-macos-action="maximize" aria-label="Agrandir la fenêtre" title="Agrandir"></button>
                     </div>
+                    <button type="button" class="staff-phone-menu-btn" data-staff-nav-open aria-controls="dashboard-nav" aria-expanded="false" aria-label="Ouvrir le menu">
+                        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                    </button>
                     <a class="navbar-brand navbar-institution" href="index.php" title="Tableau de bord">
                         <img src="<?= e(institution_logo_src()) ?>" alt="Logo" class="navbar-logo">
                         <span class="navbar-institution-name"><?php foreach (institution_name_lines() as $institutionLine): ?><span><?= e($institutionLine) ?></span><?php endforeach; ?></span>
                     </a>
                 </div>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Ouvrir le menu">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
                 <div class="collapse navbar-collapse" id="nav">
                     <div class="macos-toolbar-search macos-only-control">
                         <button type="button" class="macos-search-hit" data-macos-search>
@@ -763,8 +853,6 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
                                 <span class="visually-hidden">Thème visuel</span>
                                 <select class="theme-style-select" data-style-select aria-label="Choisir le thème" title="Choisir le thème">
                                     <option value="original">Original</option>
-                                    <option value="glass">Glass</option>
-                                    <option value="macos">Mac OS</option>
                                     <option value="clarity">Mac bureau</option>
                                     <option value="institut">Institut</option>
                                 </select>
@@ -772,41 +860,6 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
                         </li>
                         <li class="nav-item">
                             <time class="clarity-menu-clock" data-clarity-clock datetime=""></time>
-                        </li>
-                        <li class="nav-item">
-                            <button type="button" class="theme-toggle" data-theme-toggle aria-label="Activer le mode clair" title="Activer le mode clair">
-                                <span class="theme-toggle-track" aria-hidden="true">
-                                    <svg class="theme-toggle-icon theme-toggle-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16.6 13.2A6.6 6.6 0 1 1 10.8 5.4 5.2 5.2 0 0 0 16.6 13.2z"/></svg>
-                                    <svg class="theme-toggle-icon theme-toggle-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.2 6.2l1.4 1.4M16.4 16.4l1.4 1.4M17.8 6.2l-1.4 1.4M7.6 16.4 6.2 17.8"/></svg>
-                                    <span class="theme-toggle-knob"></span>
-                                </span>
-                                <span data-theme-icon class="visually-hidden">☀</span>
-                                <span data-theme-label class="visually-hidden">Clair</span>
-                            </button>
-                        </li>
-                        <li class="nav-item">
-                            <div class="dropdown" data-settings-dropdown>
-                                <button class="btn btn-outline-light btn-sm settings-button" type="button" data-bs-toggle="dropdown" data-bs-popper="static" aria-expanded="false" aria-label="Ouvrir les réglages" title="Réglages">
-                                    <span aria-hidden="true">⚙</span>
-                                    <svg class="macos-tool-icon macos-icon-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-                                    <span class="visually-hidden">Réglages</span>
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li class="macos-only-control px-3 py-2">
-                                        <label class="small mb-1 d-block" for="macos-style-select">Apparence</label>
-                                        <select class="theme-style-select" id="macos-style-select" data-style-select aria-label="Choisir le thème">
-                                            <option value="original">Original</option>
-                                            <option value="glass">Glass</option>
-                                            <option value="macos">Mac OS</option>
-                                            <option value="clarity">Mac bureau</option>
-                                            <option value="institut">Institut</option>
-                                        </select>
-                                    </li>
-                                    <li class="macos-only-control"><hr class="dropdown-divider"></li>
-                                    <?php if (is_admin()): ?><li><a class="dropdown-item" href="etablissement.php?embed=1" target="dashboard-content">Nom de l’établissement</a></li><li><a class="dropdown-item" href="changer_mot_de_passe.php?embed=1" target="dashboard-content">Changer le mot de passe</a></li><li><hr class="dropdown-divider"></li><?php endif; ?>
-                                    <li><a class="dropdown-item text-danger" href="logout.php?desk=<?= e(strtok(app_theme_owner(), ':') ?: 'admin') ?>">Déconnexion</a></li>
-                                </ul>
-                            </div>
                         </li>
                         <?php if ($identity['name'] !== ''): ?>
                         <li class="nav-item macos-only-control">
@@ -827,6 +880,45 @@ function page_head(string $title, string $active = '', string $pageStylesheet = 
                         </li>
                         <?php endif; ?>
                     </ul>
+                </div>
+                <div class="staff-chrome-tray" data-staff-chrome-tray>
+                    <button type="button" class="theme-toggle lw-theme-toggle" data-theme-toggle aria-label="Activer le mode clair" title="Activer le mode clair">
+                        <span class="lw-theme-sky" aria-hidden="true">
+                            <span class="lw-theme-cloud"></span>
+                            <span class="lw-theme-stars"><span></span><span></span><span></span></span>
+                        </span>
+                        <span class="lw-theme-thumb" aria-hidden="true">
+                            <svg class="lw-theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M6.2 6.2l1.4 1.4M16.4 16.4l1.4 1.4M17.8 6.2l-1.4 1.4M7.6 16.4 6.2 17.8"/></svg>
+                            <svg class="lw-theme-moon" viewBox="0 0 24 24"><path d="M16.6 13.2A6.6 6.6 0 1 1 10.8 5.4 5.2 5.2 0 0 0 16.6 13.2z"/></svg>
+                        </span>
+                        <span data-theme-icon class="visually-hidden">☀</span>
+                        <span data-theme-label class="visually-hidden">Clair</span>
+                    </button>
+                    <div class="dropdown" data-settings-dropdown>
+                        <button class="btn btn-outline-light btn-sm settings-button" type="button" data-bs-toggle="dropdown" data-bs-popper="static" aria-expanded="false" aria-label="Ouvrir les réglages" title="Réglages">
+                            <span aria-hidden="true">⚙</span>
+                            <svg class="macos-tool-icon macos-icon-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7V20a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <span class="visually-hidden">Réglages</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li class="macos-only-control px-3 py-2">
+                                <label class="small mb-1 d-block" for="macos-style-select">Apparence</label>
+                                <select class="theme-style-select" id="macos-style-select" data-style-select aria-label="Choisir le thème">
+                                    <option value="original">Original</option>
+                                    <option value="clarity">Mac bureau</option>
+                                    <option value="institut">Institut</option>
+                                </select>
+                            </li>
+                            <li class="macos-only-control"><hr class="dropdown-divider"></li>
+                            <?php if (is_admin()): ?>
+                            <li><h6 class="dropdown-header">Configuration</h6></li>
+                            <li><a class="dropdown-item" href="etablissement.php?embed=1" target="dashboard-content">Nom de l’établissement</a></li>
+                            <li><a class="dropdown-item" href="changer_mot_de_passe.php?embed=1" target="dashboard-content">Changer le mot de passe</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <?php endif; ?>
+                            <li><a class="dropdown-item text-danger" href="logout.php?desk=<?= e(strtok(app_theme_owner(), ':') ?: 'admin') ?>">Déconnexion</a></li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </nav>
@@ -853,6 +945,30 @@ function page_foot(): void {
         </div>
         <?php macos_dock(); ?>
         <script>
+        (function () {
+            function paintCardTones() {
+                if (!document.body.classList.contains('theme-original')) {
+                    document.querySelectorAll('[data-card-tone]').forEach(function (el) {
+                        el.removeAttribute('data-card-tone');
+                    });
+                    return;
+                }
+                var index = 0;
+                var nodes = document.querySelectorAll('.app-card, .card, main .table-responsive');
+                nodes.forEach(function (el) {
+                    if (el.classList.contains('dashboard-menu')) return;
+                    if (el.classList.contains('login-card')) return;
+                    if (el.classList.contains('dashboard-content-panel')) return;
+                    if (el.closest('.dashboard-menu')) return;
+                    if (el.classList.contains('table-responsive') && el.closest('.app-card, .card')) return;
+                    index += 1;
+                    el.setAttribute('data-card-tone', String(((index - 1) % 5) + 1));
+                });
+            }
+            paintCardTones();
+            new MutationObserver(paintCardTones).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+            document.addEventListener('DOMContentLoaded', paintCardTones);
+        })();
         (function () {
             var clock = document.querySelector('[data-clarity-clock]');
             if (!clock) return;
@@ -886,7 +1002,13 @@ function page_foot(): void {
             new MutationObserver(fit).observe(document.body, { attributes: true, attributeFilter: ['class'] });
         })();
         </script>
+        <link href="assets/success-lottie.css?v=3" rel="stylesheet">
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="assets/app-theme-wipe.js?v=7"></script>
+        <script src="assets/app-list-prompt.js?v=4"></script>
+        <script type="module" src="assets/success-lottie.js?v=6"></script>
+        <script src="assets/lenis.min.js?v=1" defer></script>
+        <script src="assets/lenis-init.js?v=1" defer></script>
         <script src="assets/motion.js?v=3" defer></script>
         <?php if (logged_in() && !is_admin() && !is_student()): ?>
         <script src="assets/account-session.js?v=2"></script>
@@ -921,10 +1043,8 @@ function page_foot(): void {
 
             applyTheme(savedTheme);
             function normalizeStyle(style) {
-                if (style === 'atlas' || style === 'alternate') return 'original';
-                if (style === 'glass') return 'glass';
-                if (style === 'macos' || style === 'mac' || style === 'mac-os') return 'macos';
-                if (style === 'clarity' || style === 'mac-clair') return 'clarity';
+                if (style === 'atlas' || style === 'alternate' || style === 'glass') return 'original';
+                if (style === 'macos' || style === 'mac' || style === 'mac-os' || style === 'clarity' || style === 'mac-clair') return 'clarity';
                 if (style === 'institut' || style === 'accueil') return 'institut';
                 return 'original';
             }
@@ -934,29 +1054,53 @@ function page_foot(): void {
                 settingsDrop.classList.remove('dropup');
             }
 
-            function applyStyle(style) {
-                const normalized = normalizeStyle(style);
-                if (localStorage.getItem(styleKey) === 'alternate' || localStorage.getItem(styleKey) === 'atlas') {
-                    localStorage.setItem(styleKey, 'original');
+            function isPhoneViewport() {
+                return window.matchMedia('(max-width: 991.98px)').matches;
+            }
+
+            function applyStyle(style, options) {
+                options = options || {};
+                var normalized = normalizeStyle(style);
+                if (isPhoneViewport()) {
+                    normalized = 'original';
+                    document.documentElement.classList.add('phone-style-lock');
+                } else {
+                    document.documentElement.classList.remove('phone-style-lock');
                 }
-                body.classList.remove('theme-alternate', 'theme-atlas');
-                body.classList.toggle('theme-glass', normalized === 'glass');
-                body.classList.toggle('theme-macos', normalized === 'macos');
+                if (!options.skipStore && !isPhoneViewport()) {
+                    if (localStorage.getItem(styleKey) === 'alternate' || localStorage.getItem(styleKey) === 'atlas') {
+                        localStorage.setItem(styleKey, 'original');
+                    }
+                }
+                body.classList.remove('theme-alternate', 'theme-atlas', 'theme-glass', 'theme-macos');
                 body.classList.toggle('theme-clarity', normalized === 'clarity');
                 body.classList.toggle('theme-institut', normalized === 'institut');
+                body.classList.toggle('theme-original', normalized === 'original');
+                if (!options.skipStore && !isPhoneViewport() && (style === 'glass' || style === 'macos' || style === 'mac' || style === 'mac-os')) {
+                    localStorage.setItem(styleKey, normalized);
+                }
                 document.documentElement.dataset.appStyle = normalized;
                 styleSelects.forEach(function (el) {
                     if (el.value !== normalized) el.value = normalized;
+                    el.disabled = isPhoneViewport();
                 });
                 syncSettingsDropdownDirection();
             }
 
             function currentStyle() {
-                if (body.classList.contains('theme-macos')) return 'macos';
+                if (isPhoneViewport()) return 'original';
                 if (body.classList.contains('theme-clarity')) return 'clarity';
-                if (body.classList.contains('theme-glass')) return 'glass';
                 if (body.classList.contains('theme-institut')) return 'institut';
                 return 'original';
+            }
+
+            function syncPhoneStyleLock() {
+                if (isPhoneViewport()) {
+                    applyStyle('original', { skipStore: true });
+                } else {
+                    applyStyle(localStorage.getItem(styleKey) || 'original', { skipStore: true });
+                }
+                broadcastAppearance();
             }
 
             function syncThemeToFrames(theme, style) {
@@ -981,7 +1125,7 @@ function page_foot(): void {
                 syncThemeToFrames(theme, style);
             }
 
-            applyStyle(savedStyle);
+            applyStyle(savedStyle, { skipStore: true });
             function syncBrowserFullscreen() {
                 const fullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement)
                     || (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches);
@@ -991,6 +1135,7 @@ function page_foot(): void {
             document.addEventListener('fullscreenchange', syncBrowserFullscreen);
             document.addEventListener('webkitfullscreenchange', syncBrowserFullscreen);
             window.addEventListener('resize', syncBrowserFullscreen);
+            window.addEventListener('resize', syncPhoneStyleLock);
             if (navToggle && navCollapse) {
                 navCollapse.addEventListener('shown.bs.collapse', function () {
                     navToggle.setAttribute('aria-label', 'Fermer le menu');
@@ -1004,22 +1149,38 @@ function page_foot(): void {
                 if (event.origin !== window.location.origin || !event.data || event.data.type !== 'app-theme-sync') return;
                 if (event.data.scope && event.data.scope !== themeScope) return;
                 if (event.data.theme) applyTheme(event.data.theme);
-                if (event.data.style) applyStyle(event.data.style);
+                if (event.data.style) applyStyle(event.data.style, { skipStore: true });
             });
             window.addEventListener('storage', function (event) {
                 if (event.key === themeKey && event.newValue) applyTheme(event.newValue);
-                if (event.key === styleKey && event.newValue) applyStyle(event.newValue);
+                if (event.key === styleKey && event.newValue) applyStyle(event.newValue, { skipStore: true });
             });
             if (toggle) {
                 toggle.addEventListener('click', function () {
-                    const nextTheme = body.classList.contains('theme-light') ? 'dark' : 'light';
-                    localStorage.setItem(themeKey, nextTheme);
-                    applyTheme(nextTheme);
-                    broadcastAppearance();
+                    if (window.appThemeWipe && window.appThemeWipe.busy()) return;
+                    const previous = body.classList.contains('theme-light') ? 'light' : 'dark';
+                    const nextTheme = previous === 'light' ? 'dark' : 'light';
+                    const applyNext = function () {
+                        localStorage.setItem(themeKey, nextTheme);
+                        try {
+                            localStorage.setItem('webapp-theme', nextTheme);
+                            localStorage.setItem('landing-theme', nextTheme);
+                        } catch (error) {}
+                        applyTheme(nextTheme);
+                        broadcastAppearance();
+                    };
+                    if (!window.appThemeWipe || !window.appThemeWipe.run(toggle, previous, applyNext)) {
+                        applyNext();
+                    }
                 });
             }
             styleSelects.forEach(function (el) {
                 el.addEventListener('change', function () {
+                    if (isPhoneViewport()) {
+                        el.value = 'original';
+                        applyStyle('original', { skipStore: true });
+                        return;
+                    }
                     const nextStyle = normalizeStyle(el.value);
                     localStorage.setItem(styleKey, nextStyle);
                     applyStyle(nextStyle);
@@ -1236,7 +1397,7 @@ function page_foot(): void {
             let drag = null;
 
             function isMacos() {
-                return body.classList.contains('theme-macos') || body.classList.contains('theme-clarity');
+                return body.classList.contains('theme-clarity');
             }
 
             function clearWindowInline() {
@@ -1734,6 +1895,7 @@ function page_foot(): void {
             }, true);
         })();
         </script>
+        <?php require app_path('Chatbot/widget.php'); ?>
     </body>
     </html>
     <?php 

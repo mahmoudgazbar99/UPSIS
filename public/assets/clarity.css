@@ -124,7 +124,22 @@ body.theme-clarity .table {
   display: none;
 }
 
-/* The shared stylesheet hides Mac chrome unless theme-macos. Bring it back here only. */
+/* Desktop shell chrome â€” Mac bureau only (Mac OS theme removed). */
+body:not(.theme-clarity) .macos-titlebar,
+body:not(.theme-clarity) .macos-dock,
+body:not(.theme-clarity) .macos-command-overlay,
+body:not(.theme-clarity) .macos-restore-hint,
+body:not(.theme-clarity) .macos-only-control,
+body:not(.theme-clarity) .macos-inner-titlebar,
+body:not(.theme-clarity) .dashboard-menu-title-macos {
+  display: none !important;
+}
+
+body:not(.theme-clarity) .macos-window,
+body:not(.theme-clarity) .macos-window-body {
+  display: contents;
+}
+
 body.theme-clarity:not(.embedded-view) .macos-titlebar,
 body.theme-clarity:not(.embedded-view) .macos-dock,
 body.theme-clarity .macos-only-control {
@@ -282,11 +297,79 @@ body.theme-clarity .teacher-welcome {
   white-space: nowrap;
 }
 
+body.theme-clarity .staff-chrome-tray {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: 0.25rem;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 6;
+  height: 32px;
+}
+
+body.theme-clarity .staff-chrome-tray .theme-toggle.lw-theme-toggle {
+  --lw-toggle-w: 3.25rem;
+  --lw-toggle-h: 1.55rem;
+  --lw-thumb: 1.2rem;
+  width: var(--lw-toggle-w) !important;
+  min-width: var(--lw-toggle-w) !important;
+  height: var(--lw-toggle-h) !important;
+  min-height: var(--lw-toggle-h) !important;
+  border-radius: 999px !important;
+  background: #0f172a !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 4px 12px rgba(2, 8, 23, 0.28) !important;
+  color: inherit;
+  flex: 0 0 auto;
+}
+
+body.theme-clarity.theme-light .staff-chrome-tray .theme-toggle.lw-theme-toggle {
+  background: #7dd3fc !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 4px 12px rgba(14, 165, 233, 0.28) !important;
+}
+
 body.theme-clarity .settings-button {
-  display: grid;
+  display: grid !important;
   place-items: center;
-  width: 24px;
-  padding: 0;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border-radius: 7px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: var(--desk-bar-ink) !important;
+  box-shadow: none !important;
+  flex: 0 0 auto;
+}
+
+body.theme-clarity.theme-light .settings-button {
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  background: rgba(0, 0, 0, 0.05) !important;
+}
+
+body.theme-clarity .settings-button:hover,
+body.theme-clarity .settings-button:focus-visible {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+
+body.theme-clarity.theme-light .settings-button:hover,
+body.theme-clarity.theme-light .settings-button:focus-visible {
+  background: rgba(0, 0, 0, 0.08) !important;
+}
+
+body.theme-clarity .staff-chrome-tray [data-settings-dropdown] {
+  position: relative;
+}
+
+body.theme-clarity .staff-chrome-tray [data-settings-dropdown] .dropdown-menu {
+  right: 0;
+  left: auto;
 }
 
 body.theme-clarity .app-chrome .dropdown-menu {
@@ -322,8 +405,6 @@ body.theme-clarity .clarity-menu-clock {
   white-space: nowrap;
 }
 
-body.theme-clarity .theme-toggle,
-body.theme-clarity .settings-button,
 body.theme-clarity .theme-style-select,
 body.theme-clarity .macos-toolbar-btn,
 body.theme-clarity .macos-profile,
@@ -356,9 +437,7 @@ body.theme-clarity .settings-button > span[aria-hidden="true"] {
   display: none !important;
 }
 
-body.theme-clarity .settings-button .macos-icon-gear,
-body.theme-clarity:not(.theme-light) .theme-toggle .theme-toggle-sun,
-body.theme-clarity.theme-light .theme-toggle .theme-toggle-moon {
+body.theme-clarity .settings-button .macos-icon-gear {
   display: block;
   width: 15px;
   height: 15px;
@@ -766,32 +845,6 @@ body.theme-clarity .eyebrow {
   color: var(--desk-muted);
 }
 
-body.theme-clarity.theme-light .macos-hero {
-  border-color: rgba(0, 0, 0, 0.08);
-  background: rgba(255, 255, 255, 0.82);
-  color: #1d1d1f;
-}
-
-body.theme-clarity.theme-light .macos-hero h2,
-body.theme-clarity.theme-light .macos-hero p,
-body.theme-clarity.theme-light .macos-hero-date,
-body.theme-clarity.theme-light .macos-hero-date strong,
-body.theme-clarity.theme-light .macos-hero-date span {
-  color: #1d1d1f;
-}
-
-body.theme-clarity.theme-light .macos-hero p,
-body.theme-clarity.theme-light .macos-hero-date span:last-child {
-  color: #6e6e73;
-}
-
-body.theme-clarity.theme-light .macos-hero-date,
-body.theme-clarity.theme-light .macos-hero-icon {
-  border-color: rgba(0, 0, 0, 0.08);
-  background: #fff;
-  color: #0071e3;
-}
-
 body.theme-clarity .macos-stat.is-attention {
   border-color: #ff9f0a;
 }
@@ -963,8 +1016,7 @@ body.theme-clarity:has(.dashboard-workspace) main.app-sheet {
   height: 100%;
   min-height: 0;
   margin: 0;
-  padding: 12px 0 28px !important;
-  box-sizing: border-box;
+  padding: 0 !important;
   overflow: hidden;
   column-gap: 16px;
 }
@@ -986,100 +1038,56 @@ body.theme-clarity .dashboard-menu {
   grid-row: 1 / -1;
   flex-direction: column;
   align-self: stretch;
-  width: 48px;
-  height: auto;
+  width: 248px;
+  height: 100%;
   min-height: 0;
-  max-height: 100%;
-  margin: 0 0 0 8px !important;
+  max-height: 100% !important;
+  margin: 0 !important;
   border-left: 0;
-  border-radius: 12px;
+  border-radius: 0 12px 12px 0;
   overflow: hidden;
-  transition: width 0.3s ease;
-}
-
-body.theme-clarity .dashboard-workspace:not(.is-nav-collapsed) .dashboard-menu {
-  width: 232px;
+  transition: width 0.46s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body.theme-clarity .dashboard-menu-list {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 0;
+  grid-template-columns: none !important;
+  gap: 2px !important;
   min-height: 0;
-  padding: 4px 6px 20px;
+  min-width: 0;
+  padding: 6px 8px 10px !important;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+  scrollbar-gutter: stable;
 }
 
-body.theme-clarity .dashboard-menu-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 10px 10px 2px;
-}
-
-body.theme-clarity .dashboard-menu-header .eyebrow {
-  margin-bottom: 2px !important;
-  font-size: 10px;
-  letter-spacing: 0.04em;
-}
-
-body.theme-clarity .dashboard-menu-header .h4 {
-  font-size: 15px;
-  line-height: 1.2;
-}
-
-body.theme-clarity .dashboard-menu-orbit {
-  display: none;
-}
-
-body.theme-clarity .dashboard-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-body.theme-clarity .dashboard-menu-item strong {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-body.theme-clarity .macos-sidebar-foot {
+body.theme-clarity .dashboard-menu-group {
   display: flex !important;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  width: 100%;
   min-width: 0;
-  margin: 0;
-  padding: 8px 12px 10px;
-  border-top: 1px solid var(--desk-line);
-  color: var(--desk-muted);
-  font-size: 11px;
-  line-height: 1.2;
+  gap: 2px;
 }
 
-body.theme-clarity .macos-sidebar-foot span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+body.theme-clarity .dashboard-menu-sub {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  margin: 0 0 4px 12px !important;
+  margin-inline-start: 12px !important;
+  padding-left: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--desk-accent) 35%, var(--desk-line));
+  grid-column: auto !important;
+  grid-template-columns: none !important;
 }
 
-body.theme-clarity .macos-online-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 50%;
-  background: #30d158;
+body.theme-clarity .dashboard-menu-group.is-open > .dashboard-menu-sub:not([hidden]) {
+  display: flex !important;
 }
 
 body.theme-clarity .dashboard-menu-item .dashboard-menu-icon::before {
@@ -1091,6 +1099,10 @@ body.theme-clarity .dashboard-menu-item .dashboard-menu-icon::before {
 }
 
 body.theme-clarity .dashboard-menu-item {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
   min-height: 34px !important;
   padding: 4px 8px !important;
   border-color: transparent !important;
@@ -1099,6 +1111,34 @@ body.theme-clarity .dashboard-menu-item {
   opacity: 1 !important;
   transform: none !important;
   animation: none !important;
+}
+
+body.theme-clarity .dashboard-menu-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+body.theme-clarity .dashboard-menu-item strong,
+body.theme-clarity .dashboard-menu-item strong.dashboard-menu-title-row {
+  display: flex !important;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+body.theme-clarity .dashboard-menu-title-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+body.theme-clarity .dashboard-menu-sub .dashboard-menu-item {
+  padding-inline-start: 8px !important;
 }
 
 body.theme-clarity .dashboard-menu-item.is-active,
@@ -1181,7 +1221,7 @@ body.theme-clarity .clarity-nav-edge {
 }
 
 body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu {
-  width: 48px;
+  width: 52px;
 }
 
 
@@ -1196,8 +1236,7 @@ body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-icon {
 
 body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-list {
   gap: 4px;
-  padding: 6px 2px 18px 6px;
-  overflow-y: auto;
+  padding: 6px;
 }
 
 body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-item {
@@ -1208,6 +1247,39 @@ body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-item {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
+}
+
+body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-item[data-alert-count] {
+  position: relative;
+  overflow: visible;
+}
+
+body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-item[data-alert-count] .dashboard-menu-icon {
+  position: relative;
+  overflow: visible;
+}
+
+body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-item[data-alert-count]::after {
+  content: attr(data-alert-count);
+  position: absolute;
+  top: 1px;
+  left: 18px;
+  right: auto;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #d9534f;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px #1c1c1e;
 }
 
 body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-header {
@@ -1376,7 +1448,7 @@ body.theme-clarity.login-page .macos-window.is-maximized {
   margin: 0;
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 991.98px) {
   html:has(> body.theme-clarity:not(.embedded-view)),
   body.theme-clarity:not(.embedded-view):not(.login-page) {
     height: auto !important;
@@ -1388,10 +1460,12 @@ body.theme-clarity.login-page .macos-window.is-maximized {
   body.theme-clarity:not(.embedded-view):not(.login-page) .app-chrome.navbar {
     position: sticky !important;
     top: 0;
+    z-index: 80;
     height: auto !important;
-    min-height: 0;
-    padding: 8px 10px !important;
-    padding-top: max(8px, env(safe-area-inset-top)) !important;
+    min-height: 52px;
+    padding: 6px 8px !important;
+    padding-top: max(6px, env(safe-area-inset-top)) !important;
+    overflow: visible !important;
   }
 
   body.theme-clarity .app-chrome-inner {
@@ -1405,10 +1479,11 @@ body.theme-clarity.login-page .macos-window.is-maximized {
     overflow: visible !important;
   }
 
-  body.theme-clarity .navbar-collapse {
+  body.theme-clarity .navbar-collapse,
+  body.theme-clarity .navbar-collapse.show {
     display: contents !important;
     height: auto !important;
-    overflow: visible !important;
+    background: transparent;
   }
 
   body.theme-clarity .macos-toolbar-lead,
@@ -1422,37 +1497,19 @@ body.theme-clarity.login-page .macos-window.is-maximized {
   }
 
   body.theme-clarity .macos-toolbar-search {
-    flex: none !important;
     justify-content: stretch;
   }
 
   body.theme-clarity .app-chrome-actions {
-    flex: none !important;
     flex-wrap: nowrap !important;
     justify-content: flex-end;
-    gap: 4px;
+    gap: 2px;
   }
 
   body.theme-clarity .macos-search-hit {
     width: 100% !important;
-    min-width: 0;
-    height: 32px;
-    animation: none;
-  }
-
-  body.theme-clarity .macos-search-hit kbd,
-  body.theme-clarity .clarity-menu-clock,
-  body.theme-clarity .macos-bar-theme-select {
-    display: none !important;
-  }
-
-  body.theme-clarity .theme-toggle,
-  body.theme-clarity .settings-button,
-  body.theme-clarity .macos-toolbar-btn,
-  body.theme-clarity .macos-profile {
-    width: 36px;
-    min-width: 36px;
     height: 36px;
+    animation: none;
   }
 
   body.theme-clarity .macos-search-hit span {
@@ -1461,18 +1518,79 @@ body.theme-clarity.login-page .macos-window.is-maximized {
     white-space: nowrap;
   }
 
+  body.theme-clarity .macos-search-hit kbd,
+  body.theme-clarity .clarity-menu-clock,
+  body.theme-clarity .macos-bar-theme-select,
   body.theme-clarity .navbar-institution-name,
   body.theme-clarity .teacher-welcome,
   body.theme-clarity .macos-profile-copy {
     display: none !important;
   }
 
+  body.theme-clarity .staff-chrome-tray {
+    height: 44px;
+    gap: 0.4rem;
+  }
+
+  body.theme-clarity .staff-chrome-tray .theme-toggle.lw-theme-toggle {
+    --lw-toggle-w: 3.75rem;
+    --lw-toggle-h: 2rem;
+    --lw-thumb: 1.55rem;
+    width: var(--lw-toggle-w) !important;
+    min-width: var(--lw-toggle-w) !important;
+    height: var(--lw-toggle-h) !important;
+    min-height: var(--lw-toggle-h) !important;
+  }
+
+  body.theme-clarity .settings-button {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+
+  body.theme-clarity .macos-toolbar-btn,
+  body.theme-clarity .macos-profile {
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+  }
+
+  body.theme-clarity .app-chrome .dropdown-menu {
+    position: fixed !important;
+    top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+    right: 8px !important;
+    left: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    width: min(18rem, calc(100vw - 16px));
+    max-height: min(70vh, 24rem);
+    overflow-y: auto;
+    z-index: 200;
+  }
+
+  body.theme-clarity .app-chrome .dropdown-menu > li,
+  body.theme-clarity .app-chrome .dropdown-menu > .macos-only-control,
+  body.theme-clarity .app-chrome .dropdown-menu > .macos-only-control:has(select) {
+    display: block !important;
+  }
+
+  body.theme-clarity .app-chrome .dropdown-menu > .macos-only-control:has(hr) {
+    display: block !important;
+    padding: 0;
+  }
+
+  body.theme-clarity .app-chrome .dropdown-menu .theme-style-select {
+    width: 100%;
+    max-width: none;
+    height: 40px;
+  }
+
   body.theme-clarity:not(.embedded-view):not(.login-page) .macos-window {
     width: calc(100% - 12px) !important;
     height: auto !important;
     max-height: none !important;
-    min-height: 0 !important;
-    margin: 10px auto calc(92px + env(safe-area-inset-bottom)) !important;
+    margin: 8px auto calc(96px + env(safe-area-inset-bottom)) !important;
     overflow: visible !important;
   }
 
@@ -1480,24 +1598,17 @@ body.theme-clarity.login-page .macos-window.is-maximized {
   body.theme-clarity:has(.dashboard-workspace) main.app-sheet {
     display: block !important;
     height: auto !important;
-    max-height: none !important;
     overflow: visible !important;
-    padding: 10px 10px 16px !important;
-  }
-
-  body.theme-clarity .dashboard-page-intro {
-    margin: 0 0 12px !important;
+    padding: 10px !important;
   }
 
   body.theme-clarity .dashboard-menu,
   body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu,
   body.theme-clarity .dashboard-workspace:not(.is-nav-collapsed) .dashboard-menu {
     width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
     max-height: none !important;
+    height: auto !important;
     margin: 0 0 12px !important;
-    align-self: stretch !important;
   }
 
   body.theme-clarity .dashboard-menu-list,
@@ -1510,43 +1621,48 @@ body.theme-clarity.login-page .macos-window.is-maximized {
     overflow-x: auto !important;
     overflow-y: hidden !important;
     padding: 8px !important;
+    -webkit-overflow-scrolling: touch;
   }
 
   body.theme-clarity .dashboard-workspace:not(.is-nav-collapsed) .dashboard-menu-list {
     flex-direction: column !important;
+    max-height: 50vh !important;
     overflow-x: hidden !important;
-    overflow-y: visible !important;
+    overflow-y: auto !important;
+  }
+
+  body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-header {
+    display: flex !important;
+    justify-content: flex-start;
+    padding: 6px 8px 0;
   }
 
   body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-item {
     width: 44px;
     height: 44px;
     flex: 0 0 44px;
+    padding: 0 !important;
   }
 
-  body.theme-clarity .dashboard-menu-header .eyebrow,
-  body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-header > div {
-    display: none !important;
-  }
-
-  body.theme-clarity .macos-hero {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  body.theme-clarity .macos-hero-date {
-    width: 100%;
+  body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-icon,
+  body.theme-clarity .dashboard-workspace.is-nav-collapsed .dashboard-menu-icon::before {
+    width: 22px !important;
+    height: 22px !important;
   }
 
   body.theme-clarity .macos-dock {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
     bottom: max(8px, env(safe-area-inset-bottom));
-    max-width: calc(100vw - 12px);
+    transform: none;
     overflow-x: auto;
+    justify-content: flex-start;
   }
 
   body.theme-clarity .macos-dock-item,
-  body.theme-clarity .macos-dock-item:hover,
-  body.theme-clarity .macos-dock-item:focus-visible {
+  body.theme-clarity .macos-dock-item:hover {
     width: 44px;
     height: 44px;
     flex-basis: 44px;
@@ -1554,15 +1670,8 @@ body.theme-clarity.login-page .macos-window.is-maximized {
   }
 
   body.theme-clarity .form-control,
-  body.theme-clarity .form-select,
-  body.theme-clarity textarea.form-control {
+  body.theme-clarity .form-select {
     font-size: 16px;
-  }
-
-  body.theme-clarity .table-responsive,
-  body.theme-clarity .dashboard-content-panel {
-    max-width: 100%;
-    overflow-x: auto;
   }
 }
 
@@ -1591,4 +1700,258 @@ body.theme-clarity.login-page .macos-window.is-maximized {
   body.theme-clarity .navbar-institution-name.is-marquee {
     animation: none !important;
   }
+}
+
+/* Home dashboard content matches the Mac OS theme. The window and bar stay Mac bureau. */
+body.theme-clarity .dashboard-home-panel {
+  --macos-text: #f5f5f7;
+  --macos-muted: #d1d1d6;
+}
+
+body.theme-clarity.theme-light .dashboard-home-panel {
+  --macos-text: #1d1d1f;
+  --macos-muted: #6e6e73;
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero-photo,
+body.theme-clarity .dashboard-home-panel .macos-hero-shade {
+  display: block !important;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero-photo {
+  z-index: 0;
+  background: url("../images/macos-campus-hero.jpg") right center / cover no-repeat;
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero-shade {
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(10, 16, 36, 0.82) 0%, rgba(10, 16, 36, 0.58) 36%, rgba(10, 16, 36, 0.18) 62%, rgba(10, 16, 36, 0.04) 100%);
+}
+
+body.theme-clarity.theme-light .dashboard-home-panel .macos-hero-shade {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.7) 36%, rgba(255, 255, 255, 0.22) 62%, rgba(255, 255, 255, 0.04) 100%);
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 7.6rem;
+  padding: 1.2rem 1.25rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+  background: transparent;
+  color: var(--macos-text);
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero-copy,
+body.theme-clarity .dashboard-home-panel .macos-hero-date {
+  position: relative;
+  z-index: 2;
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero h2,
+body.theme-clarity .dashboard-home-panel .macos-hero p,
+body.theme-clarity .dashboard-home-panel .macos-hero-date,
+body.theme-clarity .dashboard-home-panel .macos-hero-date strong,
+body.theme-clarity .dashboard-home-panel .macos-hero-date span {
+  color: var(--macos-text);
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero p,
+body.theme-clarity .dashboard-home-panel .macos-hero-date span {
+  color: var(--macos-muted);
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero-icon {
+  background: linear-gradient(180deg, #7aa4ff, #4f74ff);
+  color: #fff;
+}
+
+body.theme-clarity .dashboard-home-panel .macos-hero-date {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background: rgba(8, 12, 24, 0.38);
+}
+
+body.theme-clarity.theme-light .dashboard-home-panel .macos-hero-date {
+  border-color: rgba(23, 50, 77, 0.08);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+body.theme-clarity .dashboard-home-panel .macos-stat,
+body.theme-clarity .dashboard-home-panel .macos-panel {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--macos-text);
+  box-shadow: none;
+  backdrop-filter: blur(22px) saturate(1.4);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+}
+
+body.theme-clarity.theme-light .dashboard-home-panel .macos-stat,
+body.theme-clarity.theme-light .dashboard-home-panel .macos-panel {
+  border-color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--macos-text);
+}
+
+body.theme-clarity .dashboard-home-panel .macos-stat-blue span { background: rgba(59, 130, 246, 0.22); }
+body.theme-clarity .dashboard-home-panel .macos-stat-green span { background: rgba(52, 211, 153, 0.22); }
+body.theme-clarity .dashboard-home-panel .macos-stat-purple span { background: rgba(168, 85, 247, 0.22); }
+body.theme-clarity .dashboard-home-panel .macos-stat-orange span { background: rgba(249, 115, 22, 0.22); }
+
+/* Group roster dialog — Mac bureau window chrome */
+body.theme-clarity .group-roster-dialog::backdrop {
+  background: rgba(8, 10, 14, 0.55);
+  backdrop-filter: blur(16px) saturate(1.3);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+}
+
+body.theme-clarity .group-roster-panel {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(10, 10, 12, 0.82);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.38),
+    0 2px 0 rgba(255, 255, 255, 0.18) inset;
+  backdrop-filter: blur(28px) saturate(1.5);
+  -webkit-backdrop-filter: blur(28px) saturate(1.5);
+  color: var(--desk-ink, var(--macos-text, #f5f5f7));
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body.theme-clarity.theme-light .group-roster-panel {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.9);
+  color: var(--desk-ink, #17324d);
+}
+
+body.theme-clarity .group-roster-titlebar {
+  display: flex !important;
+  position: relative;
+  align-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--desk-line, rgba(255, 255, 255, 0.12));
+  background: rgba(44, 44, 48, 0.28);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+body.theme-clarity.theme-light .group-roster-titlebar {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+body.theme-clarity .group-roster-traffic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 58px;
+  z-index: 1;
+}
+
+body.theme-clarity .group-roster-dot {
+  width: 13px;
+  height: 13px;
+  display: inline-block;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+}
+
+body.theme-clarity .group-roster-dot-close {
+  background: #ff5f57;
+  cursor: pointer;
+}
+
+body.theme-clarity .group-roster-dot-min { background: #febc2e; }
+body.theme-clarity .group-roster-dot-max { background: #28c840; }
+
+body.theme-clarity .group-roster-titlebar-label {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  color: var(--desk-ink, var(--macos-text, #f5f5f7));
+  font-size: 13px;
+  font-weight: 600;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+body.theme-clarity .group-roster-panel-head {
+  padding: 0.95rem 1.15rem 0.85rem;
+  border-bottom: 1px solid var(--desk-line, rgba(255, 255, 255, 0.12));
+  background: transparent;
+}
+
+body.theme-clarity .group-roster-panel-head .eyebrow {
+  display: none;
+}
+
+body.theme-clarity .group-roster-close-btn {
+  border-radius: 999px;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+}
+
+body.theme-clarity.theme-light .group-roster-close-btn {
+  border-color: rgba(23, 50, 77, 0.14);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+body.theme-clarity .group-roster-chip {
+  border-radius: 10px;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  font-family: inherit;
+}
+
+body.theme-clarity .group-roster-chip:hover,
+body.theme-clarity .group-roster-chip:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: none;
+}
+
+body.theme-clarity.theme-light .group-roster-chip {
+  border-color: rgba(23, 50, 77, 0.12);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+body.theme-clarity .group-roster-panel-body .table {
+  --bs-table-bg: transparent;
+  --bs-table-color: inherit;
+  color: inherit;
+  background: transparent;
+}
+
+body.theme-clarity .group-roster-panel-body .table thead th {
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--desk-ink, #f5f5f7) 72%, transparent);
+  border-bottom-color: var(--desk-line, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.04);
+}
+
+body.theme-clarity .group-roster-panel-body .table td {
+  border-color: var(--desk-line, rgba(255, 255, 255, 0.08));
+}
+
+body.theme-clarity .group-roster-skeleton {
+  padding: 1rem 1.1rem 1.15rem;
 }

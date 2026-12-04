@@ -1,0 +1,65 @@
+.landing-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  background: #03070e;
+  color: #ffffff;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.75s ease, visibility 0.75s ease;
+}
+
+.landing-intro.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.landing-intro-lottie {
+  width: min(1280px, 98vw);
+  height: min(860px, 78vh);
+  display: block;
+  /* Soft glow only — keep the stroke visually slim */
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.4));
+  transform: scale(1.2);
+  transform-origin: center;
+}
+
+html.landing-intro-pending,
+html.landing-intro-pending body {
+  overflow: hidden;
+  height: 100%;
+}
+
+html.landing-intro-pending body > *:not(.landing-intro) {
+  opacity: 0;
+}
+
+html.landing-intro-reveal body > *:not(.landing-intro) {
+  opacity: 1;
+  transition: opacity 0.8s ease;
+}
+
+@media (max-width: 640px) {
+  .landing-intro-lottie {
+    width: min(100vw, 100%);
+    height: min(58vh, 420px);
+    transform: scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-intro {
+    display: none !important;
+  }
+
+  html.landing-intro-pending body > *:not(.landing-intro),
+  html.landing-intro-reveal body > *:not(.landing-intro) {
+    opacity: 1;
+    transition: none;
+  }
+}

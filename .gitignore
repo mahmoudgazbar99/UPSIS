@@ -1,4 +1,5 @@
 ﻿node_modules/
+design/lightswind-ref/node_modules/
 vendor/
 storage/logs/*
 storage/cache/*
@@ -15,3 +16,4 @@ storage/tmp/*
 *.log
 database/backups/*.sql
 database/seeds/db_new.sql
+.neon
