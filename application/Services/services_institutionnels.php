@@ -13,7 +13,7 @@ try {
     $deskReady = false;
 }
 
-page_head('Services de l’établissement', 'home', 'assets/institutional-services.css?v=1');
+page_head('Services de l’établissement', 'home', 'assets/institutional-services.css?v=2');
 ?>
 <div class="service-desk">
   <p class="eyebrow mb-1">Nouveaux bureaux</p>

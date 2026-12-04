@@ -257,12 +257,63 @@ function institutional_services_total(): int
     return (int) db()->query('SELECT COUNT(*) FROM service_fiche')->fetchColumn();
 }
 
-function institutional_service_fiches(string $slug): array
+function institutional_service_page_window(int $total, int $page, int $perPage = 20): array
+{
+    $total = max(0, $total);
+    $perPage = max(1, $perPage);
+    $pages = max(1, (int) ceil($total / $perPage));
+    $page = min(max(1, $page), $pages);
+    $offset = ($page - 1) * $perPage;
+    $shown = $total === 0 ? 0 : min($perPage, $total - $offset);
+    return [
+        'page' => $page,
+        'pages' => $pages,
+        'per_page' => $perPage,
+        'offset' => $offset,
+        'from' => $total === 0 ? 0 : $offset + 1,
+        'to' => $offset + $shown,
+        'total' => $total,
+        'hidden' => max(0, $total - $shown),
+    ];
+}
+
+function institutional_service_pager_html(string $slug, array $window): string
+{
+    if ((int) $window['total'] <= (int) $window['per_page']) {
+        return '';
+    }
+    $address = 'service_institutionnel.php?embed=1&amp;service=' . rawurlencode($slug);
+    $page = (int) $window['page'];
+    $pages = (int) $window['pages'];
+    $html = '<nav class="service-desk-pager" aria-label="Pages de fiches">';
+    $html .= '<p>Fiches ' . (int) $window['from'] . ' à ' . (int) $window['to'] . ' sur ' . (int) $window['total'] . '</p>';
+    $html .= '<div>';
+    if ($page > 1) {
+        $html .= '<a href="' . $address . '&amp;page=' . ($page - 1) . '">Plus récentes</a>';
+    }
+    if ($page < $pages) {
+        $html .= '<a href="' . $address . '&amp;page=' . ($page + 1) . '">Plus anciennes</a>';
+    }
+    $html .= '</div></nav>';
+    return $html;
+}
+
+function institutional_service_fiche_count(string $slug): int
 {
     institutional_services_ensure();
+    $query = db()->prepare('SELECT COUNT(*) FROM service_fiche WHERE service_slug = ?');
+    $query->execute([$slug]);
+    return (int) $query->fetchColumn();
+}
+
+function institutional_service_fiches(string $slug, int $offset, int $limit): array
+{
+    institutional_services_ensure();
+    $offset = max(0, $offset);
+    $limit = max(1, $limit);
     $query = db()->prepare(
         'SELECT id_fiche, titre, detail, complement, nature, statut, created_by, created_at
-         FROM service_fiche WHERE service_slug = ? ORDER BY id_fiche DESC LIMIT 80'
+         FROM service_fiche WHERE service_slug = ? ORDER BY id_fiche DESC LIMIT ' . $limit . ' OFFSET ' . $offset
     );
     $query->execute([$slug]);
     return $query->fetchAll() ?: [];

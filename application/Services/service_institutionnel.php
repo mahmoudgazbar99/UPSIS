@@ -9,12 +9,13 @@ $slug = (string) ($_GET['service'] ?? $_POST['service'] ?? '');
 $service = institutional_service($slug);
 if ($service === null) {
     http_response_code(404);
-    page_head('Service introuvable', 'home', 'assets/institutional-services.css?v=1');
+    page_head('Service introuvable', 'home', 'assets/institutional-services.css?v=2');
     echo '<div class="service-desk"><h1 class="h3">Ce bureau n’existe pas.</h1><p><a href="services_institutionnels.php?embed=1">Retour aux services</a></p></div>';
     page_foot();
     exit;
 }
 
+$requestedPage = max(1, (int) ($_GET['page'] ?? $_POST['page'] ?? 1));
 $errors = [];
 $draft = [
     'titre' => '',
@@ -66,20 +67,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         }
     }
     if ($errors === [] && !headers_sent()) {
-        header('Location: service_institutionnel.php?embed=1&service=' . rawurlencode($slug));
+        $stayPage = $action === 'situation' ? max(1, (int) ($_POST['page'] ?? 1)) : 1;
+        $location = 'service_institutionnel.php?embed=1&service=' . rawurlencode($slug);
+        if ($stayPage > 1) {
+            $location .= '&page=' . $stayPage;
+        }
+        header('Location: ' . $location);
         exit;
     }
 }
 
 $fiches = [];
+$ficheWindow = institutional_service_page_window(0, 1, 20);
 $storageReady = true;
 try {
-    $fiches = institutional_service_fiches($slug);
+    $ficheWindow = institutional_service_page_window(institutional_service_fiche_count($slug), $requestedPage, 20);
+    $fiches = institutional_service_fiches($slug, $ficheWindow['offset'], $ficheWindow['per_page']);
 } catch (Throwable $exception) {
     $storageReady = false;
 }
 
-page_head($service['title'], 'home', 'assets/institutional-services.css?v=1');
+page_head($service['title'], 'home', 'assets/institutional-services.css?v=2');
 ?>
 <div class="service-desk">
   <p class="mb-2"><a class="service-desk-back" href="services_institutionnels.php?embed=1">Tous les services</a></p>
@@ -99,6 +107,7 @@ page_head($service['title'], 'home', 'assets/institutional-services.css?v=1');
       <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
       <input type="hidden" name="service" value="<?= e($slug) ?>">
       <input type="hidden" name="action" value="creer">
+      <input type="hidden" name="page" value="<?= (int) $ficheWindow['page'] ?>">
       <h2 class="h5">Nouvelle fiche</h2>
       <label><?= e($service['primary_label']) ?>
         <input class="form-control" name="titre" maxlength="180" required value="<?= e($draft['titre']) ?>" autocomplete="off">
@@ -133,6 +142,7 @@ page_head($service['title'], 'home', 'assets/institutional-services.css?v=1');
       <?php elseif ($fiches === []): ?>
         <p class="service-desk-empty">Aucune fiche pour le moment. La première peut rester très simple.</p>
       <?php else: ?>
+        <?= institutional_service_pager_html($slug, $ficheWindow) ?>
         <?php foreach ($fiches as $fiche): ?>
           <article class="app-card service-fiche">
             <header>
@@ -146,6 +156,7 @@ page_head($service['title'], 'home', 'assets/institutional-services.css?v=1');
               <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
               <input type="hidden" name="service" value="<?= e($slug) ?>">
               <input type="hidden" name="action" value="situation">
+              <input type="hidden" name="page" value="<?= (int) $ficheWindow['page'] ?>">
               <input type="hidden" name="id_fiche" value="<?= (int) $fiche['id_fiche'] ?>">
               <label class="visually-hidden" for="situation-<?= (int) $fiche['id_fiche'] ?>">Nouvelle situation</label>
               <select class="form-select" id="situation-<?= (int) $fiche['id_fiche'] ?>" name="statut">
@@ -157,6 +168,7 @@ page_head($service['title'], 'home', 'assets/institutional-services.css?v=1');
             </form>
           </article>
         <?php endforeach; ?>
+        <?= institutional_service_pager_html($slug, $ficheWindow) ?>
       <?php endif; ?>
     </section>
   </div>

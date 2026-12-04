@@ -134,6 +134,24 @@ a.service-desk-card:focus-visible,
   background: color-mix(in srgb, var(--app-accent, var(--ux-primary, #6200ee)) 10%, transparent);
 }
 
+.service-desk-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  align-items: center;
+}
+
+.service-desk-pager p {
+  margin: 0;
+}
+
+.service-desk-pager div {
+  display: flex;
+  gap: 0.8rem;
+}
+
+.service-desk-pager a,
 .service-desk-back {
   color: inherit;
   text-underline-offset: 0.18em;

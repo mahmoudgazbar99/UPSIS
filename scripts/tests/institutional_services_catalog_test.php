@@ -84,6 +84,20 @@ $clean = institutional_service_validate('ressources-humaines', [
 $expect($clean === [], 'A complete fiche must be accepted.');
 $expect(institutional_service_validate('inconnu', ['titre' => 'Test', 'nature' => 'A', 'statut' => 'B']) !== [], 'Unknown service must be refused.');
 
+$firstPage = institutional_service_page_window(95, 1, 20);
+$expect($firstPage['from'] === 1 && $firstPage['to'] === 20 && $firstPage['pages'] === 5, 'The first page must show the newest twenty of ninety-five fiches.');
+$expect($firstPage['hidden'] === 75, 'Fiches kept off the first page must be counted.');
+$lastPage = institutional_service_page_window(95, 99, 20);
+$expect($lastPage['page'] === 5 && $lastPage['from'] === 81 && $lastPage['to'] === 95, 'A page past the end must land on the oldest fiches.');
+$emptyPage = institutional_service_page_window(0, 3, 20);
+$expect($emptyPage['from'] === 0 && $emptyPage['pages'] === 1, 'An empty desk has a single empty page.');
+$pager = institutional_service_pager_html('ressources-humaines', $firstPage);
+$expect(str_contains($pager, 'sur 95'), 'The desk must say how many fiches exist in total.');
+$expect(str_contains($pager, 'page=2'), 'Older fiches need a next page.');
+$expect(institutional_service_pager_html('ressources-humaines', institutional_service_page_window(3, 1, 20)) === '', 'A short list does not need a pager.');
+$deskSource = (string) file_get_contents($root . '/application/support/institutional_services.php');
+$expect(!str_contains($deskSource, 'LIMIT 80'), 'The desk must not silently keep only eighty fiches.');
+
 $routes = (string) file_get_contents($root . '/application/routes.php');
 $expect(str_contains($routes, "'services_institutionnels.php'"), 'Hub route is missing.');
 $expect(str_contains($routes, "'service_institutionnel.php'"), 'Service route is missing.');
