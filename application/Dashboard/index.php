@@ -1,5 +1,6 @@
 <?php
 require_once app_path('layout.php');
+require_once app_path('support/institutional_services.php');
 if (!logged_in()) {
     header('Location: accueil.php');
     exit;
@@ -281,6 +282,21 @@ function dashboard_menu(): void {
       }
     }
     if (is_admin()) {
+      $serviceDeskTotal = 0;
+      try {
+          $serviceDeskTotal = institutional_services_total();
+      } catch (Throwable $serviceDeskError) {
+          $serviceDeskTotal = 0;
+      }
+      dashboard_menu_item(
+        'services_institutionnels.php?embed=1',
+        'Services de l’établissement',
+        'Ressources humaines, comptabilité, magasin, bibliothèque et les autres bureaux',
+        'accounts',
+        $num(),
+        false,
+        $serviceDeskTotal
+      );
       $eliminationTotal = (int) presence_elimination_alerts(db())['counts']['total'];
       dashboard_menu_item(
         'alertes_elimination.php?embed=1',

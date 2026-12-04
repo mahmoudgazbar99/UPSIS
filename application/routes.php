@@ -87,6 +87,9 @@ return [
     'etudiants_export.php' => 'Documents/etudiants_export.php',
     'etudiants_import.php' => 'Scolarite/etudiants_import.php',
 
+    'services_institutionnels.php' => 'Services/services_institutionnels.php',
+    'service_institutionnel.php' => 'Services/service_institutionnel.php',
+
     'journal_audit.php' => 'Admin/journal_audit.php',
     'fix_utf8.php' => 'Admin/fix_utf8.php',
 
