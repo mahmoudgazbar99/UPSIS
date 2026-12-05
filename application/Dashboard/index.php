@@ -1,5 +1,7 @@
 <?php
 require_once app_path('layout.php');
+require_once app_path('support/institutional_services.php');
+require_once app_path('support/cdc_store.php');
 if (!logged_in()) {
     header('Location: accueil.php');
     exit;
@@ -435,6 +437,29 @@ function dashboard_menu(): void {
       }
     }
     if (is_admin()) {
+      $serviceDeskTotal = 0;
+      try {
+          $serviceDeskTotal = institutional_services_total();
+          $serviceDeskTotal += array_sum(cdc_store_operation_counts());
+      } catch (Throwable $serviceDeskError) {
+          $serviceDeskTotal = 0;
+      }
+      dashboard_menu_item(
+        'services_institutionnels.php?embed=1',
+        'Services de l’établissement',
+        'Ressources humaines, comptabilité, magasin, bibliothèque et les autres bureaux',
+        'accounts',
+        $num(),
+        false,
+        $serviceDeskTotal
+      );
+      dashboard_menu_item(
+        'examens_sessions.php?embed=1',
+        'Sessions d’examen',
+        'Planifier une épreuve sans occuper deux fois la même salle',
+        'grades',
+        $num()
+      );
       $eliminationTotal = (int) presence_elimination_alerts(db())['counts']['total'];
       dashboard_menu_item(
         'alertes_elimination.php?embed=1',
