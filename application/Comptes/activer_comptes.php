@@ -10,6 +10,7 @@ $types = [
     'finance' => 'Finance',
     'stage' => 'Stage',
     'scolarite' => 'Scolarité',
+    'service' => 'Services',
 ];
 $type = (string) ($_GET['type'] ?? $_POST['type'] ?? '');
 if (!isset($types[$type])) {
@@ -40,6 +41,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $type !== '') {
                 access_ensure();
                 db()->prepare('UPDATE scolarite_user SET active = ?, auth_generation = auth_generation + 1 WHERE id_scolarite = ?')->execute([$active, $accountId]);
                 $label = 'Scolarité #' . $accountId;
+            } elseif ($type === 'service') {
+                service_accounts_ensure();
+                db()->prepare('UPDATE service_user SET active = ?, auth_generation = auth_generation + 1 WHERE id_service = ?')->execute([$active, $accountId]);
+                $label = 'Service #' . $accountId;
             } else {
                 access_ensure();
                 db()->prepare('UPDATE stage_user SET active = ?, auth_generation = auth_generation + 1 WHERE id_stage = ?')->execute([$active, $accountId]);
@@ -66,6 +71,14 @@ if ($type === 'etudiant') {
     $accounts = db()->query('SELECT id_scolarite AS id, nom AS label, username AS login, active FROM scolarite_user ORDER BY username')->fetchAll();
 } elseif ($type === 'stage' && stage_accounts_table_exists()) {
     $accounts = db()->query('SELECT id_stage AS id, cin AS label, cin AS login, active FROM stage_user ORDER BY cin')->fetchAll();
+} elseif ($type === 'service') {
+    service_accounts_ensure();
+    $catalog = service_account_catalog();
+    $accounts = db()->query('SELECT id_service AS id, nom AS label, username AS login, service_slug, active FROM service_user ORDER BY username')->fetchAll();
+    foreach ($accounts as &$serviceAccount) {
+        $serviceAccount['label'] = (string) ($catalog[$serviceAccount['service_slug']]['title'] ?? $serviceAccount['label']);
+    }
+    unset($serviceAccount);
 }
 
 page_head('Activer ou désactiver', 'accounts');
@@ -75,9 +88,45 @@ page_head('Activer ou désactiver', 'accounts');
   <h1 class="display-6 fw-bold mb-1">Activer / désactiver</h1>
   <p class="text-secondary mb-0">Choisissez un type de compte, puis changez son état.</p>
 </div>
+<?php if ($type === '' || $type === 'service'): ?>
+<?php
+if ($type === '') {
+    service_accounts_ensure();
+    $catalog = service_account_catalog();
+    $accounts = db()->query('SELECT id_service AS id, nom AS label, username AS login, service_slug, active FROM service_user ORDER BY username')->fetchAll();
+    foreach ($accounts as &$serviceAccount) {
+        $serviceAccount['label'] = (string) ($catalog[$serviceAccount['service_slug']]['title'] ?? $serviceAccount['label']);
+    }
+    unset($serviceAccount);
+}
+?>
+<div class="card app-card mb-4"><div class="card-body p-4 pb-2"><h2 class="h5 mb-1">Comptes des services</h2><p class="text-secondary mb-0">Activez ou désactivez le bureau correspondant.</p></div><div class="table-responsive"><table class="table table-dark align-middle mb-0">
+  <thead><tr><th>Service</th><th>Identifiant</th><th>État</th><th></th></tr></thead>
+  <tbody>
+  <?php foreach ($accounts as $account): ?>
+    <tr>
+      <td><?= e((string) $account['label']) ?></td>
+      <td><?= e((string) $account['login']) ?></td>
+      <td class="<?= account_is_active_value($account['active']) ? 'text-success' : 'text-secondary' ?>"><?= account_is_active_value($account['active']) ? 'Actif' : 'Inactif' ?></td>
+      <td>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+          <input type="hidden" name="type" value="service">
+          <?php if (($_GET['embed'] ?? '') === '1'): ?><input type="hidden" name="embed" value="1"><?php endif; ?>
+          <input type="hidden" name="account_id" value="<?= (int) $account['id'] ?>">
+          <input type="hidden" name="active" value="<?= account_is_active_value($account['active']) ? '0' : '1' ?>">
+          <button class="btn btn-sm <?= account_is_active_value($account['active']) ? 'btn-outline-warning' : 'btn-outline-success' ?>" type="submit"><?= account_is_active_value($account['active']) ? 'Désactiver' : 'Activer' ?></button>
+        </form>
+      </td>
+    </tr>
+  <?php endforeach; ?>
+  <?php if (!$accounts): ?><tr><td colspan="4" class="text-center text-secondary py-4">Aucun compte de service.</td></tr><?php endif; ?>
+  </tbody>
+</table></div></div>
+<?php endif; ?>
 <div class="account-type-grid mb-4">
   <?php foreach ($types as $key => $label): ?>
-    <a class="account-type-card <?= $type === $key ? 'is-selected' : '' ?>" href="activer_comptes.php?type=<?= e($key) ?>">
+    <a class="account-type-card <?= $type === $key ? 'is-selected' : '' ?>" href="<?= e(account_screen_href('activer_comptes.php', ['type' => $key])) ?>">
       <span><?= e($label) ?></span>
       <strong><?= $type === $key ? 'Sélectionné' : 'Ouvrir' ?></strong>
     </a>
@@ -85,7 +134,7 @@ page_head('Activer ou désactiver', 'accounts');
 </div>
 <?php if ($message): ?><div class="alert alert-success"><?= e($message) ?></div><?php endif; ?>
 <?php if ($error): ?><div class="alert alert-danger"><?= e($error) ?></div><?php endif; ?>
-<?php if ($type !== ''): ?>
+<?php if ($type !== '' && $type !== 'service'): ?>
 <div class="card app-card"><div class="table-responsive"><table class="table table-dark align-middle mb-0">
   <thead><tr><th>Compte</th><th>Identifiant</th><th>État</th><th></th></tr></thead>
   <tbody>

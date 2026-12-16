@@ -9,6 +9,7 @@ $types = [
     'finance' => 'Finance',
     'stage' => 'Stage',
     'scolarite' => 'Scolarité',
+    'service' => 'Services',
 ];
 $type = (string) ($_GET['type'] ?? $_POST['type'] ?? '');
 if (!isset($types[$type])) {
@@ -113,6 +114,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->prepare('INSERT INTO scolarite_user (username, nom, password) VALUES (?, ?, ?)')->execute([$username, $nom, password_hash($password, PASSWORD_DEFAULT)]);
             audit_record('compte', 'creer', 'Compte scolarité ' . $username);
             $message = 'Compte scolarité créé.';
+        } elseif ($type === 'service') {
+            service_accounts_ensure();
+            $username = strtolower(trim((string) ($_POST['username'] ?? '')));
+            $slug = (string) ($_POST['service_slug'] ?? '');
+            $catalog = service_account_catalog();
+            $nom = trim((string) ($_POST['nom'] ?? ''));
+            if ($username === '' || !isset($catalog[$slug]) || $policyError !== null) {
+                throw new RuntimeException(
+                    ($username === '' || !isset($catalog[$slug]))
+                        ? 'Choisissez le service et saisissez un identifiant.'
+                        : (string) $policyError
+                );
+            }
+            if ($nom === '') {
+                $nom = (string) $catalog[$slug]['title'];
+            }
+            db()->prepare('INSERT INTO service_user (service_slug, username, nom, password, active, auth_generation) VALUES (?, ?, ?, ?, 1, 1)')
+                ->execute([$slug, $username, $nom, password_hash($password, PASSWORD_DEFAULT)]);
+            audit_record('compte', 'creer', 'Compte ' . $catalog[$slug]['title'] . ' · ' . $username);
+            $message = 'Compte de service créé.';
         }
     } catch (RuntimeException $exception) {
         $error = $exception->getMessage();
@@ -130,9 +151,9 @@ page_head('Créer des comptes', 'accounts');
 </div>
 <div class="account-type-grid mb-4">
   <?php foreach ($types as $key => $label): ?>
-    <a class="account-type-card <?= $type === $key ? 'is-selected' : '' ?>" href="creer_comptes.php?type=<?= e($key) ?>">
+    <a class="account-type-card <?= $type === $key ? 'is-selected' : '' ?>" href="<?= e(account_screen_href('creer_comptes.php', ['type' => $key])) ?>">
       <span><?= e($label) ?></span>
-      <strong><?= $key === 'etudiant' ? 'CIN d’un inscrit' : ($key === 'enseignant' ? 'CIN et fiche' : (in_array($key, ['finance', 'scolarite'], true) ? 'Identifiant' : 'CIN')) ?></strong>
+      <strong><?= $key === 'etudiant' ? 'CIN d’un inscrit' : ($key === 'enseignant' ? 'CIN et fiche' : ($key === 'service' ? 'Bureau' : (in_array($key, ['finance', 'scolarite'], true) ? 'Identifiant' : 'CIN'))) ?></strong>
     </a>
   <?php endforeach; ?>
 </div>
@@ -156,6 +177,11 @@ page_head('Créer des comptes', 'accounts');
     <?php elseif ($type === 'finance' || $type === 'scolarite'): ?>
       <div class="col-md-4"><label class="form-label">Identifiant *</label><input class="form-control" name="username" required></div>
       <?php if ($type === 'scolarite'): ?><div class="col-md-4"><label class="form-label">Nom affiché *</label><input class="form-control" name="nom" required></div><?php endif; ?>
+    <?php elseif ($type === 'service'): ?>
+      <?php $serviceCatalog = service_account_catalog(); ?>
+      <div class="col-md-6"><label class="form-label" for="service_slug">Service *</label><select class="form-select" id="service_slug" name="service_slug" required><?php foreach ($serviceCatalog as $serviceSlug => $serviceOption): ?><option value="<?= e($serviceSlug) ?>"><?= e((string) $serviceOption['title']) ?></option><?php endforeach; ?></select></div>
+      <div class="col-md-3"><label class="form-label" for="username">Identifiant *</label><input class="form-control" id="username" name="username" maxlength="80" autocomplete="off" required></div>
+      <div class="col-md-3"><label class="form-label" for="nom">Nom affiché</label><input class="form-control" id="nom" name="nom" maxlength="160" placeholder="Nom du titulaire"></div>
     <?php else: ?>
       <div class="col-md-4"><label class="form-label">CIN *</label><input class="form-control" name="cin" inputmode="numeric" minlength="<?= (int) identity_rule('cin')['min_length'] ?>" maxlength="<?= (int) identity_rule('cin')['max_length'] ?>" pattern="<?= e(identity_pattern('cin')) ?>" required></div>
       <div class="col-md-4"><label class="form-label">Nom</label><input class="form-control" name="nom"></div>

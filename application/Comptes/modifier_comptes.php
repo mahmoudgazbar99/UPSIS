@@ -9,6 +9,7 @@ $types = [
     'stage' => 'Stage',
     'scolarite' => 'Scolarité',
     'finance' => 'Finance',
+    'service' => 'Services',
 ];
 $type = (string) ($_GET['type'] ?? $_POST['type'] ?? '');
 $error = '';
@@ -35,8 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Indiquez le CIN ou le passeport de l’étudiant.';
     } elseif (in_array($type, ['enseignant', 'stage'], true) && !identity_matches('cin', $login)) {
         $error = identity_error('cin');
-    } elseif (in_array($type, ['finance', 'scolarite'], true) && mb_strlen($login) > 80) {
-        $error = 'L’identifiant finance ne peut pas dépasser 80 caractères.';
+    } elseif (in_array($type, ['finance', 'scolarite', 'service'], true) && mb_strlen($login) > 80) {
+        $error = 'L’identifiant ne peut pas dépasser 80 caractères.';
+    } elseif ($type === 'service' && !isset(service_account_catalog()[(string) ($_POST['service_slug'] ?? '')])) {
+        $error = 'Choisissez le service.';
     } elseif ($password !== '' && ($policyError = password_policy_check_new($password, $confirmation)) !== null) {
         $error = $policyError;
     } elseif ($password === '' && $confirmation !== '') {
@@ -112,6 +115,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $query .= ' WHERE id_scolarite = ?';
                 $parameters[] = $accountId;
+            } elseif ($type === 'service') {
+                service_accounts_ensure();
+                $slug = (string) ($_POST['service_slug'] ?? '');
+                $query = 'UPDATE service_user SET username = ?, service_slug = ?, auth_generation = auth_generation + 1';
+                $parameters = [strtolower($login), $slug];
+                $nom = trim((string) ($_POST['nom'] ?? ''));
+                if ($nom !== '') {
+                    $query .= ', nom = ?';
+                    $parameters[] = $nom;
+                }
+                if ($password !== '') {
+                    $query .= ', password = ?';
+                    $parameters[] = password_hash($password, PASSWORD_DEFAULT);
+                }
+                $query .= ' WHERE id_service = ?';
+                $parameters[] = $accountId;
             } else {
                 $query = 'UPDATE finance_user SET username = ?, auth_generation = auth_generation + 1';
                 $parameters = [$login];
@@ -131,6 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'stage' => 'SELECT 1 FROM stage_user WHERE id_stage = ?',
                     'scolarite' => 'SELECT 1 FROM scolarite_user WHERE id_scolarite = ?',
                     'finance' => 'SELECT 1 FROM finance_user WHERE id_finance = ?',
+                    'service' => 'SELECT 1 FROM service_user WHERE id_service = ?',
                 ][$type];
                 $exists = db()->prepare($existsSql);
                 $exists->execute([$accountId]);
@@ -178,6 +198,11 @@ if (isset($types[$type]) && $stageTableAvailable) {
         $sql = 'SELECT id_scolarite AS account_id, username AS login, nom AS detail FROM scolarite_user';
         $order = ' ORDER BY username';
         $loginColumn = 'username';
+    } elseif ($type === 'service') {
+        service_accounts_ensure();
+        $sql = 'SELECT id_service AS account_id, username AS login, service_slug AS detail FROM service_user';
+        $order = ' ORDER BY username';
+        $loginColumn = 'username';
     } else {
         $sql = 'SELECT id_finance AS account_id, username AS login, IF(active = 1, "Actif", "Inactif") AS detail FROM finance_user';
         $order = ' ORDER BY username';
@@ -191,6 +216,13 @@ if (isset($types[$type]) && $stageTableAvailable) {
     $query = db()->prepare($sql . $order);
     $query->execute($parameters);
     $accounts = $query->fetchAll();
+    if ($type === 'service') {
+        $serviceCatalog = service_account_catalog();
+        foreach ($accounts as &$serviceAccount) {
+            $serviceAccount['detail'] = (string) ($serviceCatalog[$serviceAccount['detail']]['title'] ?? $serviceAccount['detail']);
+        }
+        unset($serviceAccount);
+    }
 
     $editId = filter_input(INPUT_GET, 'edit', FILTER_VALIDATE_INT) ?: 0;
     if ($editId < 1 && $error !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -203,6 +235,7 @@ if (isset($types[$type]) && $stageTableAvailable) {
             'stage' => 'SELECT id_stage AS account_id, cin AS login, responsabilite FROM stage_user WHERE id_stage = ?',
             'scolarite' => 'SELECT id_scolarite AS account_id, username AS login FROM scolarite_user WHERE id_scolarite = ?',
             'finance' => 'SELECT id_finance AS account_id, username AS login FROM finance_user WHERE id_finance = ?',
+            'service' => 'SELECT id_service AS account_id, username AS login, nom, service_slug FROM service_user WHERE id_service = ?',
         ][$type];
         $editQuery = db()->prepare($editSql);
         $editQuery->execute([$editId]);
@@ -231,11 +264,37 @@ function account_password_field(string $id, string $name, string $label, string 
   <h1 class="display-6 fw-bold mb-1">Modifier les comptes</h1>
   <p class="text-secondary mb-0">Choisissez un type, puis mettez à jour l’identifiant ou le mot de passe.</p>
 </div>
+<?php
+$serviceRoster = $type === 'service' ? $accounts : ($type === '' ? service_account_rows() : []);
+if ($type === '' || $type === 'service'):
+?>
+<section class="card app-card mb-4" aria-labelledby="service-account-list-title">
+  <div class="card-body p-4 pb-3">
+    <h2 id="service-account-list-title" class="h5 mb-1">Comptes des services</h2>
+    <p class="text-secondary mb-0">Chaque bureau a son identifiant. Le nom affiché est le nom complet du service.</p>
+  </div>
+  <div class="card-body p-0 table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0">
+      <thead><tr><th>Service</th><th>Identifiant</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        <?php foreach ($serviceRoster as $account): ?>
+        <tr>
+          <td><?= e((string) ($account['detail'] ?? '')) ?></td>
+          <td><?= e((string) $account['login']) ?></td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-info" href="<?= e(account_screen_href('modifier_comptes.php', ['type' => 'service', 'edit' => (int) $account['account_id']])) ?>">Modifier</a></td>
+        </tr>
+        <?php endforeach; ?>
+        <?php if (!$serviceRoster): ?><tr><td colspan="3" class="text-center text-secondary py-4">Aucun compte de service.</td></tr><?php endif; ?>
+      </tbody>
+    </table>
+  </div>
+</section>
+<?php endif; ?>
 <div class="account-type-grid mb-4">
   <?php foreach ($types as $key => $label): ?>
-    <a class="account-type-card <?= $type === $key ? 'is-selected' : '' ?>" href="modifier_comptes.php?type=<?= e($key) ?>">
+    <a class="account-type-card <?= $type === $key ? 'is-selected' : '' ?>" href="<?= e(account_screen_href('modifier_comptes.php', ['type' => $key])) ?>">
       <span><?= e($label) ?></span>
-      <strong><?= $key === 'etudiant' ? 'CIN / passeport' : (in_array($key, ['finance', 'scolarite'], true) ? 'Identifiant' : 'CIN') ?></strong>
+      <strong><?= $key === 'etudiant' ? 'CIN / passeport' : ($key === 'service' ? 'Bureau' : (in_array($key, ['finance', 'scolarite'], true) ? 'Identifiant' : 'CIN')) ?></strong>
     </a>
   <?php endforeach; ?>
 </div>
@@ -251,9 +310,23 @@ function account_password_field(string $id, string $name, string $label, string 
         <input type="hidden" name="type" value="<?= e($type) ?>">
         <input type="hidden" name="account_id" value="<?= (int) $editAccount['account_id'] ?>">
         <div class="col-md-4">
-          <label class="form-label" for="login"><?= $type === 'etudiant' ? 'CIN / passeport' : (in_array($type, ['finance', 'scolarite'], true) ? 'Identifiant' : 'CIN') ?> *</label>
-          <input class="form-control" id="login" name="login" value="<?= e($editAccount['login']) ?>" <?= $type === 'etudiant' ? 'maxlength="40"' : (in_array($type, ['finance', 'scolarite'], true) ? 'maxlength="80"' : 'maxlength="' . (int) identity_rule('cin')['max_length'] . '" pattern="' . e(identity_pattern('cin')) . '"') ?> required>
+          <label class="form-label" for="login"><?= $type === 'etudiant' ? 'CIN / passeport' : (in_array($type, ['finance', 'scolarite', 'service'], true) ? 'Identifiant' : 'CIN') ?> *</label>
+          <input class="form-control" id="login" name="login" value="<?= e($editAccount['login']) ?>" <?= $type === 'etudiant' ? 'maxlength="40"' : (in_array($type, ['finance', 'scolarite', 'service'], true) ? 'maxlength="80"' : 'maxlength="' . (int) identity_rule('cin')['max_length'] . '" pattern="' . e(identity_pattern('cin')) . '"') ?> required>
         </div>
+        <?php if ($type === 'service'): ?>
+        <div class="col-md-4">
+          <label class="form-label" for="service_slug">Service</label>
+          <select class="form-select" id="service_slug" name="service_slug">
+            <?php foreach (service_account_catalog() as $serviceSlug => $serviceOption): ?>
+              <option value="<?= e($serviceSlug) ?>" <?= ($editAccount['service_slug'] ?? '') === $serviceSlug ? 'selected' : '' ?>><?= e((string) $serviceOption['title']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="nom">Nom affiché</label>
+          <input class="form-control" id="nom" name="nom" maxlength="160" value="<?= e((string) ($editAccount['nom'] ?? '')) ?>">
+        </div>
+        <?php endif; ?>
         <?php if ($type === 'stage'): ?>
         <div class="col-md-4">
           <label class="form-label" for="responsabilite">Responsabilité</label>
@@ -280,14 +353,16 @@ function account_password_field(string $id, string $name, string $label, string 
     </div>
   </section>
   <?php endif; ?>
+  <?php if ($type !== 'service'): ?>
   <section class="card app-card" aria-labelledby="account-list-title">
     <div class="card-body p-4 pb-3">
       <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
         <div><h2 id="account-list-title" class="h5 mb-1">Comptes <?= e(strtolower($types[$type])) ?></h2><p class="text-secondary mb-0">Les mots de passe enregistrés restent chiffrés.</p></div>
         <form method="get" class="d-flex gap-2">
           <input type="hidden" name="type" value="<?= e($type) ?>">
+          <?php if (($_GET['embed'] ?? '') === '1'): ?><input type="hidden" name="embed" value="1"><?php endif; ?>
           <label class="visually-hidden" for="search">Rechercher par identifiant</label>
-          <input class="form-control" id="search" name="search" value="<?= e($search) ?>" placeholder="<?= $type === 'etudiant' ? 'CIN / passeport' : ($type === 'finance' ? 'Identifiant finance' : 'CIN') ?>">
+          <input class="form-control" id="search" name="search" value="<?= e($search) ?>" placeholder="<?= $type === 'etudiant' ? 'CIN / passeport' : (in_array($type, ['finance', 'scolarite', 'service'], true) ? 'Identifiant' : 'CIN') ?>">
           <button class="btn btn-outline-light" type="submit">Rechercher</button>
         </form>
       </div>
@@ -304,6 +379,7 @@ function account_password_field(string $id, string $name, string $label, string 
       </table>
     </div>
   </section>
+  <?php endif; ?>
 <?php endif; ?>
 <div class="attestation-accept-overlay" id="adminPasswordOverlay" hidden>
   <div class="attestation-accept-dialog" role="dialog" aria-modal="true" aria-labelledby="adminPasswordTitle">

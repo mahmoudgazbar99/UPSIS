@@ -91,6 +91,7 @@ function app_role_session_name(string $role): string
         'enseignant' => 'ESG_TEACHER',
         'finance' => 'ESG_FINANCE',
         'scolarite' => 'ESG_SCOLARITE',
+        'service' => 'ESG_SERVICE',
         'etudiant' => 'ESG_STUDENT',
         'candidat' => 'ESG_CANDIDATE',
         default => 'PHPSESSID',
@@ -106,7 +107,7 @@ function app_request_wants_stage_session(): bool
     if ($desk === 'stage') {
         return true;
     }
-    if (in_array($desk, ['admin', 'enseignant', 'finance', 'scolarite'], true)) {
+    if (in_array($desk, ['admin', 'enseignant', 'finance', 'scolarite', 'service'], true)) {
         return false;
     }
     $script = app_normalized_script();
@@ -155,12 +156,12 @@ function app_staff_session_candidates(): array
 {
     $desk = (string) ($_GET['desk'] ?? $_POST['desk'] ?? '');
     $ordered = [];
-    if (in_array($desk, ['admin', 'stage', 'enseignant', 'finance', 'scolarite'], true)) {
+    if (in_array($desk, ['admin', 'stage', 'enseignant', 'finance', 'scolarite', 'service'], true)) {
         $ordered[] = app_role_session_name($desk);
     }
     $preferred = app_request_wants_stage_session()
-        ? ['ESG_STAGE', 'ESG_ADMIN', 'ESG_TEACHER', 'ESG_FINANCE', 'ESG_SCOLARITE', 'PHPSESSID']
-        : ['ESG_ADMIN', 'ESG_TEACHER', 'ESG_FINANCE', 'ESG_SCOLARITE', 'PHPSESSID', 'ESG_STAGE'];
+        ? ['ESG_STAGE', 'ESG_ADMIN', 'ESG_TEACHER', 'ESG_FINANCE', 'ESG_SCOLARITE', 'ESG_SERVICE', 'PHPSESSID']
+        : ['ESG_ADMIN', 'ESG_TEACHER', 'ESG_FINANCE', 'ESG_SCOLARITE', 'ESG_SERVICE', 'PHPSESSID', 'ESG_STAGE'];
     foreach ($preferred as $name) {
         if (!in_array($name, $ordered, true) && isset($_COOKIE[$name])) {
             $ordered[] = $name;
@@ -448,6 +449,9 @@ function app_theme_owner(): string
     if (function_exists('is_scolarite') && is_scolarite()) {
         return 'scolarite:' . (int) ($_SESSION['scolarite_id'] ?? 0);
     }
+    if (function_exists('is_service') && is_service()) {
+        return 'service:' . (int) ($_SESSION['service_id'] ?? 0);
+    }
     if (is_student()) {
         return 'etudiant:' . (int) ($_SESSION['id_etudiant'] ?? 0);
     }
@@ -614,6 +618,11 @@ function current_account_session_status(): string
         $accountId = current_scolarite_id();
         $generationKey = 'scolarite_auth_generation';
         $query = 'SELECT active, auth_generation FROM scolarite_user WHERE id_scolarite = ? LIMIT 1';
+    } elseif (function_exists('is_service') && is_service()) {
+        service_accounts_ensure();
+        $accountId = current_service_id();
+        $generationKey = 'service_auth_generation';
+        $query = 'SELECT active, auth_generation FROM service_user WHERE id_service = ? LIMIT 1';
     } elseif (is_student()) {
         ensure_etudiant_compte_table(db());
         $accountId = (int) ($_SESSION['id_etudiant'] ?? 0);
@@ -1579,6 +1588,7 @@ require_once __DIR__ . '/support/result_publication.php';
 require_once __DIR__ . '/support/course_library.php';
 require_once __DIR__ . '/support/admissions.php';
 require_once __DIR__ . '/support/preregistration.php';
+require_once __DIR__ . '/support/service_accounts.php';
 if (!in_array(basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')), ['account_status.php', 'etudiant_inbox.php'], true)) {
     validate_current_account_status();
 }

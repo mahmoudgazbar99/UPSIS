@@ -54,6 +54,10 @@ function app_user_identity(): array {
             } catch (Throwable $error) {
                 $name = 'Scolarité';
             }
+        } elseif (function_exists('is_service') && is_service()) {
+            $profile = service_session_profile();
+            $name = (string) $profile['nom'];
+            $role = (string) $profile['title'];
         } elseif (is_stage()) {
             $role = stage_duty() === 'superviseur' ? 'Encadrant de stage' : 'Responsable des stages';
             try {
@@ -93,6 +97,10 @@ function macos_dock(): void {
             <?php endif; ?>
             <?php if (is_finance()): ?>
             <a class="macos-dock-item" href="finance.php?embed=1" target="dashboard-content" data-dock="finance" title="Finance" aria-label="Suivi des paiements"><?= $icon('<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5c.7-1 4.3-1 5 1s-1.5 2.5-2.5 2.5"/>') ?></a>
+            <?php endif; ?>
+            <?php if (function_exists('is_service') && is_service()): ?>
+            <?php $serviceProfile = service_session_profile(); ?>
+            <a class="macos-dock-item" href="<?= e(service_desk_href((string) $serviceProfile['slug'])) ?>" target="dashboard-content" data-dock="service" title="<?= e((string) $serviceProfile['title']) ?>" aria-label="<?= e((string) $serviceProfile['title']) ?>"><?= $icon('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>') ?></a>
             <?php endif; ?>
             <?php if (is_admin()): ?>
             <a class="macos-dock-item" href="demandes_presence.php?embed=1" target="dashboard-content" data-dock="attestation" title="Demandes de présence" aria-label="Demandes de présence"><?= $icon('<path d="M7 4h10a2 2 0 0 1 2 2v14l-7-3-7 3V6a2 2 0 0 1 2-2z"/>') ?></a>

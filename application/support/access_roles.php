@@ -179,6 +179,11 @@ function role_can(string $permission): bool
             'admissions.view',
         ], true);
     }
+    if (function_exists('is_service') && is_service() && current_service_slug() === 'candidats-et-futurs-etudiants') {
+        return in_array($permission, [
+            'admissions.view', 'admissions.manage', 'admissions.review',
+        ], true);
+    }
     if (is_stage()) {
         $granted = [
             'officer' => ['stage.view', 'stage.hosts', 'stage.place', 'stage.allocate', 'stage.review', 'stage.documents.view', 'stage.documents.upload', 'stage.documents.review', 'stage.documents.configure', 'stage.documents.archive'],

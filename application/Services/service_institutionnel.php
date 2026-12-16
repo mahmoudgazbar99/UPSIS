@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 require_once app_path('layout.php');
 require_once app_path('support/institutional_services.php');
-require_admin();
-
 $slug = (string) ($_GET['service'] ?? $_POST['service'] ?? '');
+require_service_desk($slug);
+
 $service = institutional_service($slug);
 if ($service === null) {
     http_response_code(404);

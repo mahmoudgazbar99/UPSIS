@@ -4,9 +4,8 @@ declare(strict_types=1);
 require_once app_path('layout.php');
 require_once app_path('support/institutional_services.php');
 require_once app_path('support/cdc_store.php');
-require_admin();
-
 $slug = (string) ($_GET['service'] ?? $_POST['service'] ?? '');
+require_service_desk($slug);
 if ($slug === 'candidats-et-futurs-etudiants') {
     header('Location: admissions.php?embed=1');
     exit;

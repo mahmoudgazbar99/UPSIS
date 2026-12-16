@@ -91,6 +91,10 @@ if ($search !== '') {
     $studentOrder = 'ORDER BY e.date_inscrit DESC, e.id_etudiant DESC';
 }
 
+$students = [];
+$totalStudents = 0;
+$totalPages = 1;
+if (!is_service()) {
 $count = db()->prepare('SELECT COUNT(*) FROM etudiant e' . $where);
 $count->execute($params);
 $totalStudents = (int) $count->fetchColumn();
@@ -104,6 +108,7 @@ $studentsQuery->bindValue(':limit', $perPage, PDO::PARAM_INT);
 $studentsQuery->bindValue(':offset', $offset, PDO::PARAM_INT);
 $studentsQuery->execute();
 $students = $studentsQuery->fetchAll();
+}
 
 if ($students) {
     $studentIds = array_values(array_unique(array_map(static fn(array $row): int => (int) ($row['id_etudiant'] ?? 0), $students)));
@@ -322,7 +327,19 @@ function dashboard_menu(): void {
   </div>
   <div class="dashboard-menu-list dashboard-menu-rail">
     <?php
-    dashboard_menu_item('#dashboard-content', 'Tableau de bord', 'Vue générale des étudiants', 'home', $num());
+    if (is_service()) {
+      $serviceMenu = service_session_profile();
+      dashboard_menu_item('#dashboard-content', 'Mon bureau', (string) $serviceMenu['title'], 'home', $num());
+      dashboard_menu_item(
+        service_desk_href((string) $serviceMenu['slug']),
+        (string) $serviceMenu['title'],
+        (string) $serviceMenu['welcome'],
+        'accounts',
+        $num()
+      );
+    } else {
+      dashboard_menu_item('#dashboard-content', 'Tableau de bord', 'Vue générale des étudiants', 'home', $num());
+    }
     if (is_admin() || is_scolarite()) {
       dashboard_menu_item('admissions.php?embed=1', 'Admissions', 'Nouveaux candidats — بلاغ / inscription finale', 'enroll', $num());
       dashboard_menu_item('preregistration_suivi.php?embed=1', 'Préinscription annuelle', 'PA-SAE-01 · SA-01/02/03 · acompte 200 DT', 'enroll', $num());
@@ -379,9 +396,9 @@ function dashboard_menu(): void {
         </button>
         <div class="dashboard-menu-sub" hidden>
           <?php
-          dashboard_menu_item('modifier_comptes.php?embed=1', 'Modifier les comptes', 'Étudiant, enseignant, finance, stage', 'accounts', '');
-          dashboard_menu_item('creer_comptes.php?embed=1', 'Créer des comptes', 'Étudiant, enseignant, finance, stage', 'enroll', '');
-          dashboard_menu_item('activer_comptes.php?embed=1', 'Activer / désactiver', 'Étudiant, finance, enseignant, stage', 'alert', '');
+          dashboard_menu_item('modifier_comptes.php?type=service&embed=1', 'Modifier les comptes', 'Étudiant, enseignant, finance, stage, services', 'accounts', '');
+          dashboard_menu_item('creer_comptes.php?type=service&embed=1', 'Créer des comptes', 'Étudiant, enseignant, finance, stage, services', 'enroll', '');
+          dashboard_menu_item('activer_comptes.php?type=service&embed=1', 'Activer / désactiver', 'Étudiant, finance, enseignant, stage, services', 'alert', '');
           ?>
         </div>
       </div>
@@ -527,14 +544,20 @@ $dashboardLayoutUserId = match ($dashboardLayoutRole) {
     'finance' => (int) ($_SESSION['finance_id'] ?? 0),
     'scolarite' => (int) ($_SESSION['scolarite_id'] ?? 0),
     'stage' => (int) ($_SESSION['stage_id'] ?? 0),
+    'service' => current_service_id(),
     default => 0,
 };
-$dashboardRoleLabel = is_finance() ? 'Service finance' : (is_teacher() ? 'Espace enseignant' : (is_scolarite() ? 'Scolarité' : 'Administration'));
-$dashboardIntro = is_finance()
+$serviceHome = is_service() ? service_session_profile() : null;
+$dashboardRoleLabel = is_service()
+    ? (string) $serviceHome['title']
+    : (is_finance() ? 'Service finance' : (is_teacher() ? 'Espace enseignant' : (is_scolarite() ? 'Scolarité' : 'Administration')));
+$dashboardIntro = is_service()
+    ? 'Ce compte ouvre uniquement le bureau de votre service.'
+    : (is_finance()
     ? 'Encaissements du mois, soldes et retards de paiement.'
     : (is_teacher()
         ? 'Vos cours du jour, feuilles de présence et notes à compléter.'
-        : 'Effectifs, demandes en attente et activité récente de l’établissement.');
+        : 'Effectifs, demandes en attente et activité récente de l’établissement.'));
 page_head('Tableau de bord', 'home', 'assets/dashboard-editor.css?v=7');
 ?>
 <div class="dashboard-page-intro d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 page-title-block">
@@ -854,6 +877,15 @@ page_head('Tableau de bord', 'home', 'assets/dashboard-editor.css?v=7');
       </article>
     </div>
   </div>
+  <?php elseif (is_service() && is_array($serviceHome)): ?>
+  <article class="card app-card service-home-card">
+    <div class="card-body">
+      <p class="eyebrow mb-1">Votre service</p>
+      <h2 class="h4 mb-2"><?= e((string) $serviceHome['title']) ?></h2>
+      <p class="text-secondary mb-3"><?= e((string) $serviceHome['welcome']) ?></p>
+      <a class="btn btn-primary" href="<?= e(service_desk_href((string) $serviceHome['slug'])) ?>" target="dashboard-content">Ouvrir le bureau</a>
+    </div>
+  </article>
   <?php else: ?>
   <div class="dashboard-content-hint">
     <p class="mb-0 text-center">Sélectionnez un module dans le menu pour commencer.</p>
@@ -878,7 +910,7 @@ page_head('Tableau de bord', 'home', 'assets/dashboard-editor.css?v=7');
 </div>
 <?php
 // Keep the home panel able to open modules in-panel when menu items are clicked.
-if (is_admin() || is_teacher() || is_finance() || is_scolarite()): ?>
+if (is_admin() || is_teacher() || is_finance() || is_scolarite() || is_service()): ?>
 <script>
 (function () {
   const panel = document.getElementById('dashboard-content');

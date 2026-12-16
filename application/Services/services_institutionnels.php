@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once app_path('layout.php');
 require_once app_path('support/institutional_services.php');
 require_once app_path('support/cdc_store.php');
-require_admin();
+require_service_hub();
 
 $counts = [];
 $deskReady = true;

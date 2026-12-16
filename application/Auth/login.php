@@ -15,7 +15,13 @@ $error = match ((string) ($_GET['error'] ?? '')) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $error = '';
-    $role = (string) ($_POST['role'] ?? '');
+    $postedRole = (string) ($_POST['role'] ?? '');
+    $serviceSlug = '';
+    $role = $postedRole;
+    if (str_starts_with($postedRole, 'service:')) {
+        $serviceSlug = substr($postedRole, 8);
+        $role = 'service';
+    }
     $password = (string) ($_POST['password'] ?? '');
     $loginName = $role === 'enseignant' || $role === 'stage'
         ? strtolower(trim((string) ($_POST['cin'] ?? '')))
@@ -102,6 +108,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             app_enter_role_session('scolarite', [
                 'scolarite_id' => (int) $office['id_scolarite'],
                 'scolarite_auth_generation' => (int) $office['auth_generation'],
+            ]);
+            header('Location: index');
+            exit;
+        }
+    }
+    if ($error === '' && $role === 'service') {
+        $serviceAccount = service_account_authenticate($serviceSlug, (string) ($_POST['username'] ?? ''), $password);
+        if ($serviceAccount) {
+            auth_rate_clear($loginBucket);
+            app_enter_role_session('service', [
+                'service_id' => (int) $serviceAccount['id_service'],
+                'service_slug' => (string) $serviceAccount['service_slug'],
+                'service_auth_generation' => (int) $serviceAccount['auth_generation'],
             ]);
             header('Location: index');
             exit;
@@ -216,20 +235,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </aside>
     <div class="card shadow-lg login-card">
       <div class="card-body p-5">
-        <?php if ($error): ?><div class="alert alert-danger" data-login-fail="1" role="alert"><?= e($error) ?></div><?php endif; ?>
+        <?php if ($error): ?><div class="alert alert-danger" id="login-error" data-login-fail="1" role="alert" tabindex="-1"><?= e($error) ?></div><?php endif; ?>
         <form method="post" action="login">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <label class="form-label" for="role">Se connecter en tant que</label>
           <?php
           $loginRoles = ['admin' => 'Administrateur', 'scolarite' => 'Scolarité', 'enseignant' => 'Enseignant', 'stage' => 'Service des stages', 'finance' => 'Service finance'];
+          $serviceLoginRoles = [];
+          foreach (service_account_catalog() as $serviceSlugOption => $serviceOption) {
+              $serviceLoginRoles['service:' . $serviceSlugOption] = (string) $serviceOption['title'];
+          }
           $loginRole = (string) ($_POST['role'] ?? $_GET['role'] ?? 'admin');
-          if (!isset($loginRoles[$loginRole])) {
+          if (!isset($loginRoles[$loginRole]) && !isset($serviceLoginRoles[$loginRole])) {
               $loginRole = 'admin';
           }
           ?>
-          <select class="form-select form-select-lg mb-3" id="role" name="role" required><?php foreach ($loginRoles as $roleValue => $roleLabel): ?><option value="<?= e($roleValue) ?>"<?= $roleValue === $loginRole ? ' selected' : '' ?>><?= e($roleLabel) ?></option><?php endforeach; ?></select>
+          <select class="form-select form-select-lg mb-3" id="role" name="role" required>
+            <?php foreach ($loginRoles as $roleValue => $roleLabel): ?><option value="<?= e($roleValue) ?>"<?= $roleValue === $loginRole ? ' selected' : '' ?>><?= e($roleLabel) ?></option><?php endforeach; ?>
+            <optgroup label="Services de l’établissement">
+              <?php foreach ($serviceLoginRoles as $roleValue => $roleLabel): ?><option value="<?= e($roleValue) ?>"<?= $roleValue === $loginRole ? ' selected' : '' ?>><?= e($roleLabel) ?></option><?php endforeach; ?>
+            </optgroup>
+          </select>
           <div id="cin-field" hidden><label class="form-label" id="cin-label" for="cin">CIN enseignant</label><input class="form-control form-control-lg mb-3" id="cin" name="cin" inputmode="numeric" maxlength="<?= (int) identity_rule('cin')['max_length'] ?>" pattern="<?= e(identity_pattern('cin')) ?>" disabled></div>
-          <div id="username-field" hidden><label class="form-label" id="username-label" for="username">Identifiant</label><input class="form-control form-control-lg mb-3" id="username" name="username" disabled></div>
+          <div id="username-field" hidden><label class="form-label" id="username-label" for="username">Identifiant</label><input class="form-control form-control-lg mb-3" id="username" name="username" autocomplete="username" disabled></div>
           <label class="form-label" for="password">Mot de passe</label>
           <div class="password-field mb-4">
             <input class="form-control form-control-lg" id="password" name="password" type="password" required autofocus autocomplete="current-password">
@@ -278,14 +306,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       toggle.querySelector('[data-theme-label]').textContent = light ? 'Sombre' : 'Clair';
     }
     function updateRole() {
-      const cinLogin = role.value === 'enseignant' || role.value === 'stage', named = role.value === 'finance' || role.value === 'scolarite';
+      const cinLogin = role.value === 'enseignant' || role.value === 'stage';
+      const serviceLogin = role.value.indexOf('service:') === 0;
+      const named = role.value === 'finance' || role.value === 'scolarite' || serviceLogin;
       cinField.hidden = !cinLogin; cin.disabled = !cinLogin; cin.required = cinLogin;
       cinLabel.textContent = role.value === 'stage' ? 'CIN du compte stage' : 'CIN enseignant';
       cin.maxLength = <?= (int) identity_rule('cin')['max_length'] ?>;
       cin.pattern = <?= json_encode(identity_pattern('cin'), JSON_THROW_ON_ERROR) ?>;
       cin.inputMode = 'numeric';
       usernameField.hidden = !named; username.disabled = !named; username.required = named;
-      document.querySelector('#username-label').textContent = role.value === 'scolarite' ? 'Identifiant scolarité' : 'Identifiant finance';
+      const usernameLabel = document.querySelector('#username-label');
+      usernameLabel.textContent = serviceLogin ? 'Identifiant du service' : (role.value === 'scolarite' ? 'Identifiant scolarité' : 'Identifiant finance');
       if (!cinLogin) cin.value = '';
       if (!named) username.value = '';
     }
@@ -328,6 +359,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     });
     updateRole();
     role.addEventListener('change', updateRole);
+    const loginError = document.getElementById('login-error');
+    if (loginError) loginError.focus();
     const password = document.querySelector('#password');
     const passwordToggle = document.querySelector('[data-password-toggle]');
     if (password && passwordToggle) {

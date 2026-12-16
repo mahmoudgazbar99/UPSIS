@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once app_path('layout.php');
 require_once app_path('support/cdc_store.php');
-require_admin();
+require_service_desk('examens-et-resultats');
 
 $errors = [];
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
