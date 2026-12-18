@@ -100,6 +100,13 @@ return [
     'etudiants_import.php' => 'Scolarite/etudiants_import.php',
 
     'services_institutionnels.php' => 'Services/services_institutionnels.php',
+    'missions_academiques.php' => 'Services/missions_academiques.php',
+    'missions_administratives.php' => 'Services/missions_administratives.php',
+    'missions_logistiques.php' => 'Services/missions_logistiques.php',
+    'missions_gouvernance.php' => 'Services/missions_gouvernance.php',
+    'missions_ressources.php' => 'Services/missions_ressources.php',
+    'missions_diplomes.php' => 'Services/missions_diplomes.php',
+    'demandes_services.php' => 'Services/demandes_services.php',
     'service_institutionnel.php' => 'Services/service_institutionnel.php',
     'operations_metier.php' => 'Services/operations_metier.php',
     'examens_sessions.php' => 'Services/examens_sessions.php',

@@ -19,7 +19,7 @@ if (!$doc) {
 }
 
 $allowed = false;
-if (is_admin() || (function_exists('is_scolarite') && is_scolarite() && role_can('admissions.view'))) {
+if (is_admin() || role_can('admissions.view') || (function_exists('is_scolarite') && is_scolarite() && role_can('admissions.view'))) {
     $allowed = true;
 }
 if (is_candidate() && current_candidate_id() === (int) $doc['id_candidate']) {

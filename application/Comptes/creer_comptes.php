@@ -127,18 +127,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         : (string) $policyError
                 );
             }
-            if ($nom === '') {
-                $nom = (string) $catalog[$slug]['title'];
+            if ($nom === '' || mb_strlen($nom) > 160 || mb_strlen($username) > 80) {
+                throw new RuntimeException('Vérifiez le nom du titulaire et son identifiant.');
             }
             db()->prepare('INSERT INTO service_user (service_slug, username, nom, password, active, auth_generation) VALUES (?, ?, ?, ?, 1, 1)')
                 ->execute([$slug, $username, $nom, password_hash($password, PASSWORD_DEFAULT)]);
             audit_record('compte', 'creer', 'Compte ' . $catalog[$slug]['title'] . ' · ' . $username);
             $message = 'Compte de service créé.';
         }
-    } catch (RuntimeException $exception) {
-        $error = $exception->getMessage();
     } catch (PDOException $exception) {
         $error = 'Ce compte existe déjà ou l’enregistrement a échoué.';
+    } catch (RuntimeException $exception) {
+        $error = $exception->getMessage();
     }
 }
 
@@ -179,9 +179,9 @@ page_head('Créer des comptes', 'accounts');
       <?php if ($type === 'scolarite'): ?><div class="col-md-4"><label class="form-label">Nom affiché *</label><input class="form-control" name="nom" required></div><?php endif; ?>
     <?php elseif ($type === 'service'): ?>
       <?php $serviceCatalog = service_account_catalog(); ?>
-      <div class="col-md-6"><label class="form-label" for="service_slug">Service *</label><select class="form-select" id="service_slug" name="service_slug" required><?php foreach ($serviceCatalog as $serviceSlug => $serviceOption): ?><option value="<?= e($serviceSlug) ?>"><?= e((string) $serviceOption['title']) ?></option><?php endforeach; ?></select></div>
+      <div class="col-md-6"><label class="form-label" for="service_slug">Mission *</label><select class="form-select" id="service_slug" name="service_slug" required><option value="">Choisir une mission</option><?php foreach ($serviceCatalog as $serviceSlug => $serviceOption): ?><option value="<?= e($serviceSlug) ?>"><?= e((string) $serviceOption['title']) ?></option><?php endforeach; ?></select></div>
       <div class="col-md-3"><label class="form-label" for="username">Identifiant *</label><input class="form-control" id="username" name="username" maxlength="80" autocomplete="off" required></div>
-      <div class="col-md-3"><label class="form-label" for="nom">Nom affiché</label><input class="form-control" id="nom" name="nom" maxlength="160" placeholder="Nom du titulaire"></div>
+      <div class="col-md-3"><label class="form-label" for="nom">Nom du titulaire *</label><input class="form-control" id="nom" name="nom" maxlength="160" required></div>
     <?php else: ?>
       <div class="col-md-4"><label class="form-label">CIN *</label><input class="form-control" name="cin" inputmode="numeric" minlength="<?= (int) identity_rule('cin')['min_length'] ?>" maxlength="<?= (int) identity_rule('cin')['max_length'] ?>" pattern="<?= e(identity_pattern('cin')) ?>" required></div>
       <div class="col-md-4"><label class="form-label">Nom</label><input class="form-control" name="nom"></div>

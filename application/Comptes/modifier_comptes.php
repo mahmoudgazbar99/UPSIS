@@ -40,6 +40,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'L’identifiant ne peut pas dépasser 80 caractères.';
     } elseif ($type === 'service' && !isset(service_account_catalog()[(string) ($_POST['service_slug'] ?? '')])) {
         $error = 'Choisissez le service.';
+    } elseif ($type === 'service' && (trim((string) ($_POST['nom'] ?? '')) === '' || mb_strlen($_POST['nom']) > 160)) {
+        $error = 'Indiquez le nom du titulaire (160 caractères maximum).';
     } elseif ($password !== '' && ($policyError = password_policy_check_new($password, $confirmation)) !== null) {
         $error = $policyError;
     } elseif ($password === '' && $confirmation !== '') {
@@ -118,13 +120,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($type === 'service') {
                 service_accounts_ensure();
                 $slug = (string) ($_POST['service_slug'] ?? '');
-                $query = 'UPDATE service_user SET username = ?, service_slug = ?, auth_generation = auth_generation + 1';
-                $parameters = [strtolower($login), $slug];
-                $nom = trim((string) ($_POST['nom'] ?? ''));
-                if ($nom !== '') {
-                    $query .= ', nom = ?';
-                    $parameters[] = $nom;
+                $previous = db()->prepare("SELECT service_slug, CASE WHEN password = '!' THEN 1 ELSE 0 END AS pending FROM service_user WHERE id_service = ?");
+                $previous->execute([$accountId]);
+                $old = $previous->fetch();
+                if (!$old) {
+                    throw new RuntimeException('Compte introuvable.');
                 }
+                if ($password === '' && ((int) $old['pending'] || $slug !== $old['service_slug'])) {
+                    throw new RuntimeException('Définissez un mot de passe pour attribuer cette mission.');
+                }
+                $nom = trim((string) ($_POST['nom'] ?? ''));
+                if ($nom === '' || mb_strlen($nom) > 160 || !isset(service_account_catalog()[$slug])) {
+                    throw new RuntimeException('Indiquez le titulaire et une mission valide.');
+                }
+                $query = 'UPDATE service_user SET username = ?, service_slug = ?, nom = ?, auth_generation = auth_generation + 1';
+                $parameters = [strtolower($login), $slug, $nom];
                 if ($password !== '') {
                     $query .= ', password = ?';
                     $parameters[] = password_hash($password, PASSWORD_DEFAULT);
@@ -159,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             }
-            $message = 'Identifiants modifiés avec succès. Les affectations et les autres données du compte sont conservées.';
+            $message = $type === 'service' ? 'Compte enregistré. Pour un nouveau titulaire, vérifiez son activation dans Activer / désactiver.' : 'Identifiants modifiés avec succès. Les affectations et les autres données du compte sont conservées.';
             audit_record('compte', 'modifier', $types[$type] . ' #' . $accountId . ' · identifiant ' . $login . ($password !== '' ? ' · mot de passe changé' : ''));
         } catch (PDOException $exception) {
             error_log('Account modification failed for ' . $type . ' #' . $accountId . ': ' . $exception->getMessage());
@@ -200,8 +210,8 @@ if (isset($types[$type]) && $stageTableAvailable) {
         $loginColumn = 'username';
     } elseif ($type === 'service') {
         service_accounts_ensure();
-        $sql = 'SELECT id_service AS account_id, username AS login, service_slug AS detail FROM service_user';
-        $order = ' ORDER BY username';
+        $sql = 'SELECT id_service AS account_id, username AS login, service_slug AS detail, nom, active FROM service_user';
+        $order = ' ORDER BY active, service_slug, username';
         $loginColumn = 'username';
     } else {
         $sql = 'SELECT id_finance AS account_id, username AS login, IF(active = 1, "Actif", "Inactif") AS detail FROM finance_user';
@@ -266,12 +276,12 @@ function account_password_field(string $id, string $name, string $label, string 
 </div>
 <?php
 $serviceRoster = $type === 'service' ? $accounts : ($type === '' ? service_account_rows() : []);
-if ($type === '' || $type === 'service'):
+if (!$editAccount && ($type === '' || $type === 'service')):
 ?>
 <section class="card app-card mb-4" aria-labelledby="service-account-list-title">
   <div class="card-body p-4 pb-3">
     <h2 id="service-account-list-title" class="h5 mb-1">Comptes des services</h2>
-    <p class="text-secondary mb-0">Chaque bureau a son identifiant. Le nom affiché est le nom complet du service.</p>
+    <p class="text-secondary mb-0">Attribuez chaque compte à une seule personne. Pour un autre titulaire, créez un nouveau compte.</p>
   </div>
   <div class="card-body p-0 table-responsive">
     <table class="table table-dark table-hover align-middle mb-0">
@@ -279,9 +289,9 @@ if ($type === '' || $type === 'service'):
       <tbody>
         <?php foreach ($serviceRoster as $account): ?>
         <tr>
-          <td><?= e((string) ($account['detail'] ?? '')) ?></td>
-          <td><?= e((string) $account['login']) ?></td>
-          <td class="text-end"><a class="btn btn-sm btn-outline-info" href="<?= e(account_screen_href('modifier_comptes.php', ['type' => 'service', 'edit' => (int) $account['account_id']])) ?>">Modifier</a></td>
+          <td><?= e($account['detail']) ?><small class="d-block text-secondary"><?= e($account['nom'] ?: 'À attribuer') ?> · <?= account_is_active_value($account['active']) ? 'Actif' : 'Inactif' ?></small></td>
+          <td class="text-break"><?= e($account['login']) ?></td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-info" href="<?= e(account_screen_href('modifier_comptes.php', ['type' => 'service', 'edit' => (int) $account['account_id']])) ?>"><?= $account['nom'] ? 'Modifier' : 'Attribuer' ?></a></td>
         </tr>
         <?php endforeach; ?>
         <?php if (!$serviceRoster): ?><tr><td colspan="3" class="text-center text-secondary py-4">Aucun compte de service.</td></tr><?php endif; ?>
@@ -290,7 +300,7 @@ if ($type === '' || $type === 'service'):
   </div>
 </section>
 <?php endif; ?>
-<div class="account-type-grid mb-4">
+<div class="account-type-grid mb-4" <?= $type === 'service' && $editAccount ? 'hidden' : '' ?>>
   <?php foreach ($types as $key => $label): ?>
     <a class="account-type-card <?= $type === $key ? 'is-selected' : '' ?>" href="<?= e(account_screen_href('modifier_comptes.php', ['type' => $key])) ?>">
       <span><?= e($label) ?></span>
@@ -323,8 +333,8 @@ if ($type === '' || $type === 'service'):
           </select>
         </div>
         <div class="col-md-4">
-          <label class="form-label" for="nom">Nom affiché</label>
-          <input class="form-control" id="nom" name="nom" maxlength="160" value="<?= e((string) ($editAccount['nom'] ?? '')) ?>">
+          <label class="form-label" for="nom">Nom du titulaire *</label>
+          <input class="form-control" id="nom" name="nom" maxlength="160" required value="<?= e((string) ($editAccount['nom'] ?? '')) ?>">
         </div>
         <?php endif; ?>
         <?php if ($type === 'stage'): ?>

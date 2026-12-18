@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once app_path('layout.php');
 require_once app_path('support/institutional_services.php');
 require_once app_path('support/cdc_store.php');
+require_once app_path('support/mission_access.php');
 require_service_hub();
 
 $counts = [];
@@ -28,6 +29,16 @@ page_head('Services de l’établissement', 'home', 'assets/institutional-servic
   <?php endif; ?>
   <div class="service-desk-grid">
     <?= institutional_services_cards_html($counts) ?>
+  </div>
+  <h2 class="h5 mt-4 mb-2">Missions CDC à compte personnel</h2>
+  <p class="text-secondary service-desk-lead">Profils séparés du CDC. L’administrateur peut ouvrir le bureau ; l’usage courant reste le compte attribué à la personne concernée.</p>
+  <div class="service-desk-grid">
+    <?php foreach (mission_profiles() as $slug => [$title, $welcome, $page]): ?>
+      <a class="service-desk-card" href="<?= e($page) ?>.php?embed=1&amp;service=<?= e(rawurlencode($slug)) ?>">
+        <strong><?= e($title) ?></strong>
+        <span><?= e($welcome) ?></span>
+      </a>
+    <?php endforeach; ?>
   </div>
 </div>
 <?php

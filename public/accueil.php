@@ -613,6 +613,15 @@ $navItems['contact'] = 'nav_contact';
               </ul>
             </article>
           </div>
+          <?php [$alumniLabel, $partnerLabel] = match ($lang) {
+              'ar' => ['فضاء الخريجين', 'شركاء التدريب'],
+              'en' => ['Alumni portal', 'Internship partners'],
+              default => ['Espace diplômés', 'Partenaires de stage'],
+          }; ?>
+          <div class="cta-row mt-3">
+            <a class="btn btn-ghost" href="login.php?role=service%3Aespace-diplome"><?= e($alumniLabel) ?></a>
+            <a class="btn btn-ghost" href="login.php?role=service%3Apartenaires-de-stage"><?= e($partnerLabel) ?></a>
+          </div>
         </div>
       </div>
     </section>

@@ -215,6 +215,18 @@ function app_open_request_session(): void
 
 function app_enter_role_session(string $role, array $values): void
 {
+    // An embedded desk must never inherit a previous operator's staff login.
+    $replace = $role === 'service'
+        ? ['ESG_ADMIN', 'ESG_TEACHER', 'ESG_FINANCE', 'ESG_SCOLARITE', 'ESG_STAGE', 'PHPSESSID']
+        : ['ESG_SERVICE'];
+    if (!in_array($role, ['etudiant', 'candidat'], true)) {
+        foreach ($replace as $cookie) {
+            if (isset($_COOKIE[$cookie])) {
+                app_start_named_session($cookie);
+                app_logout_current(false);
+            }
+        }
+    }
     app_start_named_session(app_role_session_name($role));
     session_regenerate_id(true);
     $_SESSION = $values;
@@ -622,7 +634,7 @@ function current_account_session_status(): string
         service_accounts_ensure();
         $accountId = current_service_id();
         $generationKey = 'service_auth_generation';
-        $query = 'SELECT active, auth_generation FROM service_user WHERE id_service = ? LIMIT 1';
+        $query = 'SELECT active, auth_generation, service_slug FROM service_user WHERE id_service = ? LIMIT 1';
     } elseif (is_student()) {
         ensure_etudiant_compte_table(db());
         $accountId = (int) ($_SESSION['id_etudiant'] ?? 0);
@@ -646,6 +658,11 @@ function current_account_session_status(): string
         return 'suspended';
     }
 
+    if ($role === 'service' && (!isset($_SESSION[$generationKey])
+        || $account['service_slug'] !== current_service_slug()
+        || !isset(service_account_catalog()[current_service_slug()]))) {
+        return 'revoked';
+    }
     if ($generationKey !== '') {
         $generation = (int) ($account['auth_generation'] ?? 0);
         if (!array_key_exists($generationKey, $_SESSION)) {
@@ -1550,6 +1567,9 @@ function audit_record(string $category, string $action, string $summary): void
             $query->execute([$actorId]);
             $teacher = $query->fetch();
             $label = trim((string) (($teacher['prenom'] ?? '') . ' ' . ($teacher['nom'] ?? ''))) ?: 'Enseignant';
+        } elseif ($role === 'service') {
+            $actorId = current_service_id();
+            $label = service_session_profile()['nom'];
         } elseif ($role === 'finance') {
             $actorId = (int) ($_SESSION['finance_id'] ?? 0);
             $query = $pdo->prepare('SELECT username FROM finance_user WHERE id_finance = ? LIMIT 1');
@@ -1593,3 +1613,7 @@ if (!in_array(basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')), ['account_stat
     validate_current_account_status();
 }
 app_enforce_session_idle();
+if (is_service() && PHP_SAPI !== 'cli' && !mission_route_allowed(current_service_slug(), app_normalized_script() ?: 'index.php')) {
+    http_response_code(403);
+    exit('Cette page ne fait pas partie de votre mission.');
+}

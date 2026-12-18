@@ -337,6 +337,9 @@ function dashboard_menu(): void {
         'accounts',
         $num()
       );
+      foreach (mission_links($serviceMenu['slug']) as $page => $title) {
+          dashboard_menu_item($page . '.php?embed=1', $title, $serviceMenu['title'], 'docs', $num());
+      }
     } else {
       dashboard_menu_item('#dashboard-content', 'Tableau de bord', 'Vue générale des étudiants', 'home', $num());
     }
@@ -552,7 +555,7 @@ $dashboardRoleLabel = is_service()
     ? (string) $serviceHome['title']
     : (is_finance() ? 'Service finance' : (is_teacher() ? 'Espace enseignant' : (is_scolarite() ? 'Scolarité' : 'Administration')));
 $dashboardIntro = is_service()
-    ? 'Ce compte ouvre uniquement le bureau de votre service.'
+    ? 'Bienvenue, ' . $serviceHome['nom'] . '.'
     : (is_finance()
     ? 'Encaissements du mois, soldes et retards de paiement.'
     : (is_teacher()
@@ -883,7 +886,12 @@ page_head('Tableau de bord', 'home', 'assets/dashboard-editor.css?v=7');
       <p class="eyebrow mb-1">Votre service</p>
       <h2 class="h4 mb-2"><?= e((string) $serviceHome['title']) ?></h2>
       <p class="text-secondary mb-3"><?= e((string) $serviceHome['welcome']) ?></p>
-      <a class="btn btn-primary" href="<?= e(service_desk_href((string) $serviceHome['slug'])) ?>" target="dashboard-content">Ouvrir le bureau</a>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary" href="<?= e(service_desk_href($serviceHome['slug'])) ?>" target="dashboard-content">Ouvrir mon espace</a>
+        <?php foreach (mission_links($serviceHome['slug']) as $page => $title): ?>
+          <a class="btn btn-outline-light" href="<?= e($page) ?>.php?embed=1" target="dashboard-content"><?= e($title) ?></a>
+        <?php endforeach; ?>
+      </div>
     </div>
   </article>
   <?php else: ?>

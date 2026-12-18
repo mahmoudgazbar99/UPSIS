@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 require_once app_path('layout.php');
 require_once app_path('support/stage_service.php');
+require_once app_path('support/mission_academique.php');
+require_login();
 require_permission('stage.view');
-stage_service_ensure();
 
 $section = (string) ($_GET['section'] ?? 'tableau');
 $sections = [
@@ -21,6 +22,54 @@ $sections = [
     'rapports' => 'Rapports et statistiques',
     'parametres' => 'Paramètres du service',
 ];
+if (mission_reviewer()) {
+    $sections['capacites'] = 'Capacités des partenaires';
+}
+if ($section === 'capacites' || ($_POST['action'] ?? '') === 'capacite') {
+    if (!mission_reviewer() || $section !== 'capacites') {
+        http_response_code(403);
+        exit('Action non autorisée pour ce compte.');
+    }
+    $suffix = app_is_embedded() ? '&embed=1' : '';
+    $post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+    if ($post) {
+        verify_csrf();
+    }
+    $error = '';
+    try {
+        mission_capacity_schema(db());
+        if ($post) {
+            try {
+                if (($_POST['action'] ?? '') !== 'capacite') {
+                    throw new InvalidArgumentException('Action inconnue.');
+                }
+                mission_review(db(), $_POST);
+                flash('success', 'Décision enregistrée et visible par le partenaire.');
+                header('Location: stage_bureau.php?section=capacites' . $suffix, true, 303);
+                exit;
+            } catch (InvalidArgumentException $exception) {
+                $error = $exception->getMessage();
+            }
+        }
+        $rows = mission_capacities(db());
+    } catch (Throwable $exception) {
+        $error = 'Le registre des capacités est indisponible.';
+        $rows = null;
+    }
+    page_head($sections[$section], 'presence');
+    ?>
+    <a href="stage_bureau.php?section=tableau<?= e($suffix) ?>">Retour au service des stages</a>
+    <h1 class="h3 mt-3">Capacités des partenaires</h1>
+    <p>Vérifiez la convention et la période avant de répondre. La décision est définitive et ne crée pas d’affectation.</p>
+    <?php if ($error !== ''): ?><p class="alert alert-warning" role="alert"><?= e($error) ?></p><?php endif; ?>
+    <?php
+    if ($rows !== null) {
+        require app_path('support/mission_academique_capacites.php');
+    }
+    page_foot();
+    return;
+}
+stage_service_ensure();
 if (!isset($sections[$section])) {
     $section = 'tableau';
 }
